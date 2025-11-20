@@ -1,0 +1,545 @@
+{
+  "version": 1,
+  "timestamp": 1763673091329,
+  "difficultyScore": 2.5,
+  "gameStatus": "PLAYING",
+  "gamePaused": true,
+  "initialBitsTotal": 6000,
+  "player": {
+    "team": "player",
+    "isAI": false,
+    "baseName": "func|mesh",
+    "base": {
+      "x": 960,
+      "y": 364,
+      "hp": 1000,
+      "maxHp": 1000,
+      "radius": 39
+    },
+    "baseShield": true,
+    "resources": {
+      "compute": 200,
+      "data": 0
+    },
+    "cps": 0,
+    "commandQueue": [],
+    "typingCurrent": {
+      "text": "",
+      "progress": 0
+    },
+    "aiTimer": 0,
+    "color": "#33ff33",
+    "shieldFlashTimer": 0
+  },
+  "ally": {
+    "team": "player",
+    "isAI": true,
+    "baseName": "float+debug",
+    "base": {
+      "x": 1260,
+      "y": 364,
+      "hp": 1000,
+      "maxHp": 1000,
+      "radius": 39
+    },
+    "baseShield": true,
+    "resources": {
+      "compute": 125,
+      "data": 0
+    },
+    "cps": 2.5,
+    "commandQueue": [
+      "worker"
+    ],
+    "typingCurrent": {
+      "text": "worker",
+      "progress": 1.266750000000002
+    },
+    "aiTimer": 360,
+    "color": "#33ffff",
+    "shieldFlashTimer": 0
+  },
+  "enemies": [
+    {
+      "team": "enemy",
+      "isAI": true,
+      "baseName": "encode,mode",
+      "base": {
+        "x": 1303.6538956566621,
+        "y": 707.6538956566621,
+        "hp": 1500,
+        "maxHp": 1500,
+        "radius": 39
+      },
+      "baseShield": true,
+      "resources": {
+        "compute": 65,
+        "data": 0
+      },
+      "cps": 2.8846153846153846,
+      "commandQueue": [
+        "worker"
+      ],
+      "typingCurrent": {
+        "text": "worker",
+        "progress": 4.23086538461539
+      },
+      "aiTimer": 360,
+      "color": "#ff0000",
+      "shieldFlashTimer": 0
+    },
+    {
+      "team": "enemy",
+      "isAI": true,
+      "baseName": "web\"perlin",
+      "base": {
+        "x": 616.3461043433379,
+        "y": 20.346104343337913,
+        "hp": 1500,
+        "maxHp": 1500,
+        "radius": 39
+      },
+      "baseShield": true,
+      "resources": {
+        "compute": 50,
+        "data": 15
+      },
+      "cps": 2.8846153846153846,
+      "commandQueue": [
+        "worker"
+      ],
+      "typingCurrent": {
+        "text": "worker",
+        "progress": 4.23086538461539
+      },
+      "aiTimer": 360,
+      "color": "#ff0000",
+      "shieldFlashTimer": 0
+    }
+  ],
+  "entities": [
+    {
+      "name": "Layer",
+      "type": "worker",
+      "owner": "encode,mode",
+      "x": 1397.8496480446681,
+      "y": 637.2124680064713,
+      "hp": 20,
+      "maxHp": 20,
+      "shield": true,
+      "shieldFlashTimer": 0,
+      "state": "GATHER",
+      "resourceType": "compute",
+      "holding": 0,
+      "targetPos": null,
+      "targetType": null,
+      "cooldown": -5.399999997019222,
+      "costPaid": {
+        "compute": 50,
+        "data": 0
+      },
+      "targetRef": null
+    },
+    {
+      "name": "Exit",
+      "type": "worker",
+      "owner": "web\"perlin",
+      "x": 732.4263265830273,
+      "y": 45.03862507087923,
+      "hp": 20,
+      "maxHp": 20,
+      "shield": true,
+      "shieldFlashTimer": 0,
+      "state": "GATHER",
+      "resourceType": "data",
+      "holding": 0,
+      "targetPos": null,
+      "targetType": null,
+      "cooldown": -5.1999999970203135,
+      "costPaid": {
+        "compute": 50,
+        "data": 0
+      },
+      "targetRef": null
+    },
+    {
+      "name": "Ide",
+      "type": "worker",
+      "owner": "float+debug",
+      "x": 1317.9451646545801,
+      "y": 394.693002038861,
+      "hp": 20,
+      "maxHp": 20,
+      "shield": true,
+      "shieldFlashTimer": 0,
+      "state": "GATHER",
+      "resourceType": "compute",
+      "holding": 0,
+      "targetPos": null,
+      "targetType": null,
+      "cooldown": 0,
+      "costPaid": {
+        "compute": 50,
+        "data": 0
+      },
+      "targetRef": null
+    },
+    {
+      "name": "Silent",
+      "type": "worker",
+      "owner": "encode,mode",
+      "x": 1487.7147004638775,
+      "y": 592.1227196807486,
+      "hp": 20,
+      "maxHp": 20,
+      "shield": true,
+      "shieldFlashTimer": 0,
+      "state": "GATHER",
+      "resourceType": "data",
+      "holding": 0,
+      "targetPos": null,
+      "targetType": null,
+      "cooldown": 0,
+      "costPaid": {
+        "compute": 50,
+        "data": 0
+      },
+      "targetRef": null
+    },
+    {
+      "name": "Gamma",
+      "type": "worker",
+      "owner": "web\"perlin",
+      "x": 537.8411781633479,
+      "y": 201.17009981047846,
+      "hp": 20,
+      "maxHp": 20,
+      "shield": true,
+      "shieldFlashTimer": 0,
+      "state": "RETURN",
+      "resourceType": "compute",
+      "holding": 15,
+      "targetPos": null,
+      "targetType": null,
+      "cooldown": 573.3999999999996,
+      "costPaid": {
+        "compute": 50,
+        "data": 0
+      },
+      "targetRef": null
+    },
+    {
+      "name": "Svn",
+      "type": "worker",
+      "owner": "float+debug",
+      "x": 1322.9180509509122,
+      "y": 378.31159198162686,
+      "hp": 20,
+      "maxHp": 20,
+      "shield": true,
+      "shieldFlashTimer": 0,
+      "state": "RETURN",
+      "resourceType": "compute",
+      "holding": 15,
+      "targetPos": null,
+      "targetType": null,
+      "cooldown": 733.3999999999996,
+      "costPaid": {
+        "compute": 50,
+        "data": 0
+      },
+      "targetRef": null
+    },
+    {
+      "name": "Run",
+      "type": "worker",
+      "owner": "encode,mode",
+      "x": 1368.903678960303,
+      "y": 646.3519703748375,
+      "hp": 20,
+      "maxHp": 20,
+      "shield": true,
+      "shieldFlashTimer": 0,
+      "state": "GATHER",
+      "resourceType": "compute",
+      "holding": 0,
+      "targetPos": null,
+      "targetType": null,
+      "cooldown": 0,
+      "costPaid": {
+        "compute": 50,
+        "data": 0
+      },
+      "targetRef": null
+    },
+    {
+      "name": "Sinh",
+      "type": "worker",
+      "owner": "web\"perlin",
+      "x": 702.8820355304354,
+      "y": 51.355352252281875,
+      "hp": 20,
+      "maxHp": 20,
+      "shield": true,
+      "shieldFlashTimer": 0,
+      "state": "GATHER",
+      "resourceType": "data",
+      "holding": 0,
+      "targetPos": null,
+      "targetType": null,
+      "cooldown": 0,
+      "costPaid": {
+        "compute": 50,
+        "data": 0
+      },
+      "targetRef": null
+    },
+    {
+      "name": "Dns",
+      "type": "worker",
+      "owner": "float+debug",
+      "x": 1294.7874016158273,
+      "y": 376.99154982223206,
+      "hp": 20,
+      "maxHp": 20,
+      "shield": true,
+      "shieldFlashTimer": 0,
+      "state": "GATHER",
+      "resourceType": "compute",
+      "holding": 0,
+      "targetPos": null,
+      "targetType": null,
+      "cooldown": 0,
+      "costPaid": {
+        "compute": 50,
+        "data": 0
+      },
+      "targetRef": null
+    }
+  ],
+  "buildings": [],
+  "nodes": [
+    {
+      "type": "compute",
+      "x": 1714.5554368301937,
+      "y": 612.6575265669198,
+      "amount": 500,
+      "radius": 12
+    },
+    {
+      "type": "compute",
+      "x": 1543.9454786472288,
+      "y": 180.04190279249812,
+      "amount": 500,
+      "radius": 12
+    },
+    {
+      "type": "compute",
+      "x": 1677.5185784130372,
+      "y": 51.875839369681536,
+      "amount": 500,
+      "radius": 12
+    },
+    {
+      "type": "compute",
+      "x": 1472.969822053764,
+      "y": 575.0862197663923,
+      "amount": 485,
+      "radius": 12
+    },
+    {
+      "type": "compute",
+      "x": 189.39891306513087,
+      "y": 398.2695815202964,
+      "amount": 500,
+      "radius": 12
+    },
+    {
+      "type": "compute",
+      "x": 1483.9682584187656,
+      "y": 398.93710192102014,
+      "amount": 500,
+      "radius": 12
+    },
+    {
+      "type": "compute",
+      "x": 333.61528461534476,
+      "y": 533.9844954416421,
+      "amount": 500,
+      "radius": 12
+    },
+    {
+      "type": "compute",
+      "x": 521.1812977771642,
+      "y": 239.00919288963735,
+      "amount": 485,
+      "radius": 12
+    },
+    {
+      "type": "compute",
+      "x": 1703.7256965897625,
+      "y": 554.6581062693988,
+      "amount": 500,
+      "radius": 12
+    },
+    {
+      "type": "compute",
+      "x": 755.8038306750427,
+      "y": 459.452078322942,
+      "amount": 500,
+      "radius": 12
+    },
+    {
+      "type": "compute",
+      "x": 1345.1786066568754,
+      "y": 396.1689385446727,
+      "amount": 410,
+      "radius": 12
+    },
+    {
+      "type": "compute",
+      "x": 1488.5926933624748,
+      "y": 318.5453309547081,
+      "amount": 500,
+      "radius": 12
+    },
+    {
+      "type": "data",
+      "x": 708.3003937733228,
+      "y": 606.4294211982863,
+      "amount": 500,
+      "radius": 12
+    },
+    {
+      "type": "data",
+      "x": 251.76336680688178,
+      "y": 534.0645102134829,
+      "amount": 500,
+      "radius": 12
+    },
+    {
+      "type": "data",
+      "x": 825.6189061276023,
+      "y": 73.22395700722504,
+      "amount": 485,
+      "radius": 12
+    },
+    {
+      "type": "data",
+      "x": 1773.0973586729338,
+      "y": 68.43392179320992,
+      "amount": 500,
+      "radius": 12
+    },
+    {
+      "type": "data",
+      "x": 257.2466798269263,
+      "y": 596.6193873819578,
+      "amount": 500,
+      "radius": 12
+    },
+    {
+      "type": "data",
+      "x": 395.81267712768835,
+      "y": 379.6562203575418,
+      "amount": 500,
+      "radius": 12
+    },
+    {
+      "type": "data",
+      "x": 661.0155491704836,
+      "y": 268.37271566747177,
+      "amount": 500,
+      "radius": 12
+    },
+    {
+      "type": "data",
+      "x": 1813.0976587223,
+      "y": 296.6832338156843,
+      "amount": 500,
+      "radius": 12
+    },
+    {
+      "type": "data",
+      "x": 1627.9380843870797,
+      "y": 491.10231760107035,
+      "amount": 500,
+      "radius": 12
+    },
+    {
+      "type": "data",
+      "x": 301.39223457509536,
+      "y": 179.4830197322138,
+      "amount": 500,
+      "radius": 12
+    },
+    {
+      "type": "data",
+      "x": 629.1654853780753,
+      "y": 338.7381624425231,
+      "amount": 500,
+      "radius": 12
+    }
+  ],
+  "battleStats": {
+    "startTime": 1763673075384,
+    "commanders": [
+      {
+        "baseName": "func|mesh",
+        "stats": {
+          "name": "func|mesh",
+          "team": "CPU",
+          "resourcesCollected": {
+            "compute": 0,
+            "data": 0
+          },
+          "unitsCreated": 0,
+          "unitsDestroyed": 0,
+          "unitsLost": 0
+        }
+      },
+      {
+        "baseName": "float+debug",
+        "stats": {
+          "name": "float+debug",
+          "team": "ALLY",
+          "resourcesCollected": {
+            "compute": 75,
+            "data": 0
+          },
+          "unitsCreated": 3,
+          "unitsDestroyed": 0,
+          "unitsLost": 0
+        }
+      },
+      {
+        "baseName": "encode,mode",
+        "stats": {
+          "name": "encode,mode",
+          "team": "VIRUS",
+          "resourcesCollected": {
+            "compute": 15,
+            "data": 0
+          },
+          "unitsCreated": 3,
+          "unitsDestroyed": 0,
+          "unitsLost": 0
+        }
+      },
+      {
+        "baseName": "web\"perlin",
+        "stats": {
+          "name": "web\"perlin",
+          "team": "VIRUS",
+          "resourcesCollected": {
+            "compute": 0,
+            "data": 15
+          },
+          "unitsCreated": 3,
+          "unitsDestroyed": 0,
+          "unitsLost": 0
+        }
+      }
+    ]
+  }
+}

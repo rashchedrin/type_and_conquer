@@ -1,0 +1,212 @@
+{
+  "version": 1,
+  "timestamp": 1763674607152,
+  "difficultyScore": 2.5,
+  "gameStatus": "PLAYING",
+  "gamePaused": false,
+  "initialBitsTotal": 5000,
+  "player": {
+    "team": "player",
+    "isAI": true,
+    "baseName": "Blue-AI",
+    "base": {
+      "x": 200,
+      "y": 450.0,
+      "hp": 1000,
+      "maxHp": 1000,
+      "radius": 39
+    },
+    "baseShield": true,
+    "resources": {
+      "compute": 200,
+      "data": 0
+    },
+    "cps": 3.0,
+    "commandQueue": [],
+    "typingCurrent": {
+      "text": "",
+      "progress": 0
+    },
+    "aiTimer": 0,
+    "color": "#33ff33",
+    "shieldFlashTimer": 0
+  },
+  "ally": null,
+  "enemies": [
+    {
+      "team": "enemy",
+      "isAI": true,
+      "baseName": "Red-AI",
+      "base": {
+        "x": 1400,
+        "y": 450.0,
+        "hp": 1000,
+        "maxHp": 1000,
+        "radius": 39
+      },
+      "baseShield": true,
+      "resources": {
+        "compute": 200,
+        "data": 0
+      },
+      "cps": 3.0,
+      "commandQueue": [],
+      "typingCurrent": {
+        "text": "",
+        "progress": 0
+      },
+      "aiTimer": 0,
+      "color": "#ff0000",
+      "shieldFlashTimer": 0
+    }
+  ],
+  "entities": [],
+  "buildings": [],
+  "nodes": [
+    {
+      "type": "compute",
+      "x": 696.675151073338,
+      "y": 436.8764711136808,
+      "amount": 500,
+      "radius": 12
+    },
+    {
+      "type": "compute",
+      "x": 903.324848926662,
+      "y": 436.8764711136808,
+      "amount": 500,
+      "radius": 12
+    },
+    {
+      "type": "data",
+      "x": 522.7689620050048,
+      "y": 590.084726349427,
+      "amount": 500,
+      "radius": 12
+    },
+    {
+      "type": "data",
+      "x": 1077.2310379949952,
+      "y": 590.084726349427,
+      "amount": 500,
+      "radius": 12
+    },
+    {
+      "type": "compute",
+      "x": 143.62032381935688,
+      "y": 595.8431236266293,
+      "amount": 500,
+      "radius": 12
+    },
+    {
+      "type": "compute",
+      "x": 1456.3796761806432,
+      "y": 595.8431236266293,
+      "amount": 500,
+      "radius": 12
+    },
+    {
+      "type": "data",
+      "x": 87.67653687207735,
+      "y": 795.4460719435874,
+      "amount": 500,
+      "radius": 12
+    },
+    {
+      "type": "data",
+      "x": 1512.3234631279227,
+      "y": 795.4460719435874,
+      "amount": 500,
+      "radius": 12
+    },
+    {
+      "type": "compute",
+      "x": 376.6115333206885,
+      "y": 229.18461997325687,
+      "amount": 500,
+      "radius": 12
+    },
+    {
+      "type": "compute",
+      "x": 1223.3884666793115,
+      "y": 229.18461997325687,
+      "amount": 500,
+      "radius": 12
+    },
+    {
+      "type": "compute",
+      "x": 698.8363658258074,
+      "y": 607.2574816585751,
+      "amount": 500,
+      "radius": 12
+    },
+    {
+      "type": "compute",
+      "x": 901.1636341741926,
+      "y": 607.2574816585751,
+      "amount": 500,
+      "radius": 12
+    },
+    {
+      "type": "compute",
+      "x": 305.42597811053577,
+      "y": 414.0922657924143,
+      "amount": 500,
+      "radius": 12
+    },
+    {
+      "type": "compute",
+      "x": 1294.5740218894643,
+      "y": 414.0922657924143,
+      "amount": 500,
+      "radius": 12
+    },
+    {
+      "type": "data",
+      "x": 517.9131524998545,
+      "y": 122.7946208636709,
+      "amount": 500,
+      "radius": 12
+    },
+    {
+      "type": "data",
+      "x": 1082.0868475001455,
+      "y": 122.7946208636709,
+      "amount": 500,
+      "radius": 12
+    }
+  ],
+  "battleStats": {
+    "startTime": 1763674607152,
+    "commanders": [
+      {
+        "baseName": "Blue-AI",
+        "stats": {
+          "name": "Blue-AI",
+          "team": "CPU",
+          "resourcesCollected": {
+            "compute": 0,
+            "data": 0
+          },
+          "unitsCreated": 0,
+          "unitsDestroyed": 0,
+          "unitsLost": 0
+        }
+      },
+      {
+        "baseName": "Red-AI",
+        "stats": {
+          "name": "Red-AI",
+          "team": "VIRUS",
+          "resourcesCollected": {
+            "compute": 0,
+            "data": 0
+          },
+          "unitsCreated": 0,
+          "unitsDestroyed": 0,
+          "unitsLost": 0
+        }
+      }
+    ]
+  }
+}

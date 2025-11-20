@@ -1,0 +1,2505 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Console Commander RTS</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=VT323&display=swap');
+
+        body {
+            background-color: #0f0f0f;
+            color: #33ff33;
+            font-family: 'VT323', monospace;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        #canvas-wrapper {
+            flex-grow: 1;
+            position: relative;
+            background: radial-gradient(circle, #1a1a1a 0%, #000000 100%);
+            overflow: hidden;
+        }
+
+        canvas {
+            display: block;
+        }
+
+        #ui-layer {
+            height: 180px;
+            background-color: #000;
+            border-top: 2px solid #33ff33;
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 -5px 20px rgba(51, 255, 51, 0.1);
+            z-index: 20;
+        }
+
+        #log-container {
+            flex-grow: 1;
+            overflow-y: auto;
+            margin-bottom: 10px;
+            font-size: 1.1rem;
+            scrollbar-width: thin;
+            scrollbar-color: #33ff33 #000;
+        }
+
+        #log-container::-webkit-scrollbar {
+            width: 8px;
+        }
+        #log-container::-webkit-scrollbar-thumb {
+            background-color: #33ff33;
+        }
+
+        .log-entry {
+            margin-bottom: 2px;
+            opacity: 0.8;
+        }
+        .log-entry.system { color: #ffff33; }
+        .log-entry.error { color: #ff3333; }
+        .log-entry.success { color: #33ff33; }
+
+        #input-line {
+            display: flex;
+            align-items: center;
+            font-size: 1.4rem;
+        }
+
+        #cmd-input {
+            background: transparent;
+            border: none;
+            color: #33ff33;
+            font-family: 'VT323', monospace;
+            font-size: 1.4rem;
+            flex-grow: 1;
+            margin-left: 10px;
+            outline: none;
+        }
+
+        #cmd-input::placeholder {
+            color: #225522;
+        }
+
+        .scanlines {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(
+                to bottom,
+                rgba(255,255,255,0),
+                rgba(255,255,255,0) 50%,
+                rgba(0,0,0,0.1) 50%,
+                rgba(0,0,0,0.1)
+            );
+            background-size: 100% 4px;
+            pointer-events: none;
+            z-index: 10;
+        }
+        
+        .crt-flicker {
+            animation: flicker 0.15s infinite;
+        }
+        @keyframes flicker {
+            0% { opacity: 0.97; }
+            50% { opacity: 1; }
+            100% { opacity: 0.98; }
+        }
+
+        #hud {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            pointer-events: none;
+            font-size: 1.5rem;
+            text-shadow: 0 0 5px #33ff33;
+            z-index: 5;
+        }
+        
+        #help-panel {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            text-align: right;
+            pointer-events: none;
+            color: #88cc88;
+            font-size: 1rem;
+            z-index: 5;
+        }
+
+        .shortcut { color: #fff; font-weight: bold; }
+        .cmd-req { color: #aaa; }
+        
+        #victory-overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-size: 5rem;
+            font-weight: bold;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 2s;
+            z-index: 30;
+            text-shadow: 0 0 20px currentColor;
+        }
+
+        #load-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 40;
+        }
+
+        #load-overlay.visible {
+            display: flex;
+        }
+
+        #load-panel {
+            background: rgba(5, 5, 5, 0.95);
+            border: 2px dashed #33ff33;
+            padding: 20px;
+            width: 75%;
+            max-width: 600px;
+            text-align: center;
+            color: #33ff33;
+            box-shadow: 0 0 15px rgba(51, 255, 51, 0.3);
+        }
+
+        #load-drop-area {
+            border: 2px dashed #33ff33;
+            padding: 30px;
+            margin: 15px 0;
+            font-size: 1.3rem;
+            transition: background 0.2s ease;
+        }
+
+        #load-drop-area.dragover {
+            background: rgba(51, 255, 51, 0.1);
+        }
+
+        #load-file-input {
+            display: none;
+        }
+
+        .load-buttons {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-top: 10px;
+        }
+
+        .load-buttons button {
+            background: #111;
+            color: #33ff33;
+            border: 1px solid #33ff33;
+            padding: 8px 16px;
+            font-family: 'VT323', monospace;
+            font-size: 1.2rem;
+            cursor: pointer;
+        }
+
+        .load-buttons button:hover {
+            background: #33ff33;
+            color: #000;
+        }
+    </style>
+</head>
+<body class="crt-flicker">
+    <div class="scanlines"></div>
+
+    <div id="game-container">
+        <div id="canvas-wrapper">
+            <canvas id="gameCanvas"></canvas>
+            <div id="hud">
+                <div>CPU INTEGRITY: <span id="hp-display">100</span>%</div>
+                <div>DIFFICULTY: <span id="diff-display" style="color:yellow">2.5</span></div>
+                <div>COMPUTE: <span id="gold-display">100</span></div>
+                <div>DATA: <span id="wood-display">0</span></div>
+                <div>UNITS: <span id="pop-display">0</span></div>
+            </div>
+            <div id="help-panel">
+                <div>COMMANDS</div>
+                <div>worker <span class="cmd-req">(50b)</span></div>
+                <div>build compiler <span class="cmd-req">(120b/80d)</span></div>
+                <div>soldier <span class="cmd-req">(60b/30d) [Needs Comp]</span></div>
+                <div>build turret [clock] <span class="cmd-req">(150b/50d)</span></div>
+                <div>build solar <span class="cmd-req">(100b/100d)</span></div>
+                <div>compute / data <span class="cmd-req">- Assign</span></div>
+                <div>attack &lt;target&gt; <span class="cmd-req">- Engage</span></div>
+                <div>defend <span class="cmd-req">- Protect Base</span></div>
+                <div>sell &lt;name&gt; <span class="cmd-req">- Refund 70%</span></div>
+                <div>hack &lt;name&gt; <span class="cmd-req">- Break Shield</span></div>
+                <div>cure &lt;name&gt; <span class="cmd-req">- Restore Shield</span></div>
+                <div>pause / resume <span class="cmd-req">- Freeze</span></div>
+                <div>save / load <span class="cmd-req">- Persist</span></div>
+            </div>
+            <div id="victory-overlay"></div>
+            <div id="load-overlay">
+                <div id="load-panel">
+                    <div style="font-size: 1.8rem; margin-bottom: 5px;">LOAD SAVED GAME</div>
+                    <div style="font-size: 1rem; color: #ddffdd;">Drop your JSON file here or click browse.</div>
+                    <div id="load-drop-area">Drop JSON Here</div>
+                    <input type="file" id="load-file-input" accept="application/json">
+                    <div class="load-buttons">
+                        <button id="load-browse-btn">Browse</button>
+                        <button id="load-cancel-btn">Cancel</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="ui-layer">
+            <div id="log-container">
+                <div class="log-entry system">System initialized...</div>
+                <div class="log-entry system">Welcome to Console Commander v2.0</div>
+                <div class="log-entry">UPDATE: Soldiers require COMPILER.</div>
+                <div class="log-entry">UPDATE: All structures have SHIELDS.</div>
+            </div>
+            <div id="input-line">
+                <span>></span>
+                <input type="text" id="cmd-input" placeholder="Type full command..." autocomplete="off" autofocus>
+            </div>
+        </div>
+    </div>
+
+    <script src="./config.js"></script>
+    <script src="./ai_logic.js"></script>
+    <script>
+
+        // Number mapping for written numerals
+        const NUMBER_WORDS = {
+            'zero': 0, 'one': 1, 'two': 2, 'three': 3, 'four': 4, 'five': 5,
+            'six': 6, 'seven': 7, 'eight': 8, 'nine': 9, 'ten': 10,
+            'eleven': 11, 'twelve': 12, 'thirteen': 13, 'fourteen': 14, 'fifteen': 15,
+            'sixteen': 16, 'seventeen': 17, 'eighteen': 18, 'nineteen': 19, 'twenty': 20,
+            'thirty': 30, 'forty': 40, 'fifty': 50, 'sixty': 60, 'seventy': 70,
+            'eighty': 80, 'ninety': 90, 'hundred': 100
+        };
+        const SELL_REFUND_RATE = 0.7;
+        const SAVE_FILE_VERSION = 1;
+
+        // Word List for Names
+        const WORDS = [
+            'bit', 'byte', 'cpu', 'ram', 'rom', 'net', 'web', 'bug', 'fix', 'zip',
+            'node', 'loop', 'void', 'null', 'zero', 'one', 'root', 'host', 'ping',
+            'load', 'save', 'boot', 'core', 'data', 'file', 'hash', 'java', 'link',
+            'meta', 'perl', 'ruby', 'rust', 'scan', 'task', 'user', 'view', 'wifi',
+            'xml', 'yaml', 'zone', 'acid', 'base', 'case', 'demo', 'edge', 'flux',
+            'grid', 'hack', 'icon', 'json', 'key', 'lock', 'mode', 'neon', 'open',
+            'path', 'quit', 'run', 'site', 'tag', 'unix', 'var', 'wiki', 'xen',
+            'zinc', 'echo', 'alpha', 'beta', 'gamma', 'delta', 'omega', 'nano', 'tera',
+            'ion', 'arc', 'ray', 'beam', 'volt', 'watt', 'ohm', 'chip', 'gate', 'bus',
+            'code', 'disk', 'port', 'sync', 'pipe', 'fork', 'exec', 'kill', 'proc', 'shell',
+            'bash', 'sudo', 'grep', 'curl', 'wget', 'ssh', 'ftp', 'http', 'tcp', 'udp',
+            'dns', 'ip', 'lan', 'wan', 'vpn', 'ssl', 'tls', 'api', 'sdk', 'ide',
+            'git', 'svn', 'diff', 'merge', 'push', 'pull', 'clone', 'fork', 'branch', 'commit',
+            'stack', 'heap', 'queue', 'tree', 'graph', 'list', 'array', 'map', 'set', 'dict',
+            'class', 'func', 'proc', 'main', 'init', 'exit', 'start', 'stop', 'pause', 'resume',
+            'read', 'write', 'seek', 'tell', 'close', 'flush', 'buffer', 'cache', 'swap', 'page',
+            'thread', 'mutex', 'lock', 'sem', 'signal', 'event', 'timer', 'clock', 'tick', 'frame',
+            'pixel', 'sprite', 'mesh', 'shader', 'render', 'draw', 'paint', 'fill', 'stroke', 'blend',
+            'layer', 'mask', 'filter', 'blur', 'sharp', 'gamma', 'hue', 'sat', 'luma', 'chroma',
+            'codec', 'encode', 'decode', 'parse', 'lex', 'token', 'ast', 'ir', 'asm', 'bin',
+            'hex', 'oct', 'dec', 'float', 'int', 'char', 'bool', 'string', 'enum', 'struct',
+            'union', 'ptr', 'ref', 'const', 'static', 'extern', 'inline', 'macro', 'pragma', 'ifdef',
+            'debug', 'trace', 'log', 'warn', 'error', 'fatal', 'info', 'verbose', 'quiet', 'silent',
+            'test', 'mock', 'stub', 'spy', 'fake', 'assert', 'expect', 'verify', 'check', 'valid',
+            'regex', 'match', 'search', 'replace', 'split', 'join', 'trim', 'pad', 'slice', 'substr',
+            'upper', 'lower', 'title', 'camel', 'snake', 'kebab', 'pascal', 'dot', 'slash', 'dash',
+            'plus', 'minus', 'star', 'div', 'mod', 'pow', 'sqrt', 'abs', 'min', 'max',
+            'sum', 'avg', 'mean', 'median', 'mode', 'range', 'std', 'var', 'cov', 'corr',
+            'rand', 'seed', 'noise', 'perlin', 'simplex', 'voronoi', 'fractal', 'chaos', 'entropy', 'hash',
+            'crc', 'md5', 'sha', 'hmac', 'aes', 'rsa', 'ecc', 'dsa', 'ecdsa', 'ecdh',
+            'prime', 'factor', 'gcd', 'lcm', 'mod', 'inv', 'exp', 'log', 'ln', 'log2',
+            'sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'sinh', 'cosh', 'tanh', 'deg',
+            'rad', 'pi', 'tau', 'phi', 'euler', 'inf', 'nan', 'eps', 'tiny', 'huge'
+        ];
+
+        // --- Game State ---
+        let canvas, ctx;
+        let width = 0, height = 0;
+        let renderWidth = 0, renderHeight = 0;
+        let worldScale = 1;
+        let renderOffsetX = 0, renderOffsetY = 0;
+        let lastTime = 0;
+        let gameStatus = 'PLAYING'; 
+        
+        let difficultyScore = parseFloat(localStorage.getItem('cc_difficulty')) || 2.5;
+        
+        let player; 
+        let ally; 
+        let enemies = [];
+        let battleStats = {
+            startTime: null,
+            commanders: new Map()
+        }; 
+        let entities = []; 
+        let buildings = []; 
+        let nodes = []; 
+        let particles = []; 
+        let projectiles = [];
+        let initialBitsTotal = 0;
+        let gamePaused = false;
+        const pauseReasons = new Set();
+
+        const ui = {
+            hp: document.getElementById('hp-display'),
+            diff: document.getElementById('diff-display'),
+            compute: document.getElementById('gold-display'),
+            data: document.getElementById('wood-display'),
+            pop: document.getElementById('pop-display'),
+            log: document.getElementById('log-container'),
+            input: document.getElementById('cmd-input'),
+            overlay: document.getElementById('victory-overlay'),
+            loadOverlay: document.getElementById('load-overlay'),
+            loadDropArea: document.getElementById('load-drop-area'),
+            loadFileInput: document.getElementById('load-file-input'),
+            loadBrowseButton: document.getElementById('load-browse-btn'),
+            loadCancelButton: document.getElementById('load-cancel-btn')
+        };
+
+        /**
+         * Applies a pause reason and freezes the simulation loop if needed.
+         * side-effects: updates gamePaused, pauseReasons, writes to log when not silent.
+         */
+        function pauseGame(reason = 'USER', silent = false) {
+            if (!pauseReasons.has(reason)) {
+                pauseReasons.add(reason);
+            }
+            if (!gamePaused) {
+                gamePaused = true;
+                if (!silent) log('Game paused.', 'system');
+            }
+        }
+
+        /**
+         * Removes a pause reason and resumes simulation when no reasons remain.
+         * side-effects: updates gamePaused, pauseReasons, writes to log when not silent.
+         */
+        function resumeGame(reason = 'USER', silent = false) {
+            if (pauseReasons.has(reason)) {
+                pauseReasons.delete(reason);
+            }
+            if (pauseReasons.size === 0 && gamePaused) {
+                gamePaused = false;
+                lastTime = performance.now();
+                if (!silent) log('Game resumed.', 'system');
+            }
+        }
+
+        /**
+         * Displays the load overlay, pauses gameplay, and prepares file selection.
+         * side-effects: modifies DOM visibility, pauses the simulation loop.
+         */
+        function showLoadOverlay() {
+            if (!ui.loadOverlay) return;
+            if (ui.loadOverlay.classList.contains('visible')) return;
+            pauseGame('LOAD_OVERLAY', true);
+            ui.loadOverlay.classList.add('visible');
+            ui.loadDropArea.classList.remove('dragover');
+            if (ui.loadFileInput) ui.loadFileInput.value = '';
+            ui.input.blur();
+        }
+
+        /**
+         * Hides the load overlay and resumes gameplay if no other pauses remain.
+         * side-effects: modifies DOM visibility, may resume simulation loop.
+         */
+        function hideLoadOverlay() {
+            if (!ui.loadOverlay) return;
+            if (!ui.loadOverlay.classList.contains('visible')) return;
+            ui.loadOverlay.classList.remove('visible');
+            ui.loadDropArea.classList.remove('dragover');
+            if (ui.loadFileInput) ui.loadFileInput.value = '';
+            resumeGame('LOAD_OVERLAY', true);
+            setTimeout(() => ui.input.focus(), 50);
+        }
+
+        /**
+         * Attaches drag/drop and button listeners for the load overlay controls.
+         * side-effects: registers DOM event listeners.
+         */
+        function setupLoadOverlayHandlers() {
+            if (!ui.loadOverlay || !ui.loadDropArea) return;
+
+            const preventAndHighlight = (event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                ui.loadDropArea.classList.add('dragover');
+            };
+
+            const clearHighlight = (event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                ui.loadDropArea.classList.remove('dragover');
+            };
+
+            ui.loadDropArea.addEventListener('dragenter', preventAndHighlight);
+            ui.loadDropArea.addEventListener('dragover', preventAndHighlight);
+            ui.loadDropArea.addEventListener('dragleave', clearHighlight);
+            ui.loadDropArea.addEventListener('drop', (event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                ui.loadDropArea.classList.remove('dragover');
+                if (event.dataTransfer?.files?.length) {
+                    handleLoadFiles(event.dataTransfer.files);
+                }
+            });
+
+            ui.loadOverlay.addEventListener('dragover', (event) => {
+                event.preventDefault();
+                event.stopPropagation();
+            });
+
+            if (ui.loadBrowseButton) {
+                ui.loadBrowseButton.addEventListener('click', () => {
+                    ui.loadFileInput?.click();
+                });
+            }
+
+            if (ui.loadCancelButton) {
+                ui.loadCancelButton.addEventListener('click', () => {
+                    hideLoadOverlay();
+                    log('Load cancelled.', 'system');
+                });
+            }
+
+            if (ui.loadFileInput) {
+                ui.loadFileInput.addEventListener('change', (event) => {
+                    if (event.target.files?.length) {
+                        handleLoadFiles(event.target.files);
+                    }
+                });
+            }
+        }
+
+        /**
+         * Reads and parses the first provided file as JSON save data.
+         * side-effects: reads local files, may update the entire world state.
+         */
+        function handleLoadFiles(fileList) {
+            if (!fileList || !fileList.length) {
+                log('Load failed: no file selected.', 'error');
+                return;
+            }
+            const file = fileList[0];
+            if (!file.name.toLowerCase().endsWith('.json')) {
+                log('Load failed: file must be a JSON save.', 'error');
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                try {
+                    const parsed = JSON.parse(event.target.result);
+                    applyLoadedState(parsed);
+                    hideLoadOverlay();
+                    log(`Loaded save "${file.name}".`, 'success');
+                } catch (err) {
+                    log(`Load failed: ${err.message}`, 'error');
+                }
+            };
+            reader.onerror = () => {
+                log('Load failed: unable to read file.', 'error');
+            };
+            reader.readAsText(file);
+        }
+
+        function getUniqueSingleWordName() {
+            for(let i=0; i<100; i++) {
+                let word = WORDS[Math.floor(Math.random() * WORDS.length)];
+                
+                // Check units and buildings
+                if (entities.some(e => e.name === word)) continue;
+                if (buildings.some(b => b.name === word)) continue;
+                return word;
+            }
+            return 'u' + Math.floor(Math.random()*10000);
+        }
+
+        function getUniqueName() {
+            // !@#$%^&*()_+-=`~\|/?,.<>{}[]:;"'
+            const joiners = ['!', '@', '#', '$', '%', '^', '&', '*', '(', ')', '_', '+', '-', '=', '`', '~', '\\', '|', '/', '?', ',', '.', '<', '>', '{', '}', '[', ']', ':', ';', '"', "'", '0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
+            
+            for(let i=0; i<100; i++) {
+                // Generate two-word name with joiner
+                let word1 = WORDS[Math.floor(Math.random() * WORDS.length)];
+                let word2 = WORDS[Math.floor(Math.random() * WORDS.length)];
+                let joiner = joiners[Math.floor(Math.random() * joiners.length)];
+                let name = word1 + joiner + word2;
+                
+                // Check commanders (bases only)
+                if (player && player.baseName === name) continue;
+                if (ally && ally.baseName === name) continue;
+                if (enemies.some(e => e.baseName === name)) continue;
+                return name;
+            }
+            return 'u' + Math.floor(Math.random()*10000);
+        }
+
+        class Commander {
+            constructor(team, x, y, cps = 0, isAI = false) {
+                this.team = team; 
+                this.isAI = isAI || team === 'enemy';
+                this.resources = { compute: 200, data: 0 };
+                this.base = { 
+                    x: x, y: y, 
+                    hp: team === 'player' ? CONFIG.baseHp : CONFIG.enemyBaseHp, 
+                    maxHp: team === 'player' ? CONFIG.baseHp : CONFIG.enemyBaseHp, 
+                    radius: CONFIG.baseRadius 
+                };
+                this.baseName = getUniqueName();
+                this.baseShield = true;
+                
+                this.cps = cps;
+                this.commandQueue = []; 
+                this.typingCurrent = { text: "", progress: 0 };
+                this.aiTimer = 0;
+                this.shieldFlashTimer = 0;
+                
+                this.color = team === 'player' ? CONFIG.colors.player.base : CONFIG.colors.enemy.base;
+                if (team === 'enemy') {
+                    if (cps > 3.5) this.color = '#ff5555'; 
+                    if (cps > 5.0) this.color = '#ffaa00'; 
+                }
+            }
+
+            update(dt) {
+                if (this.shieldFlashTimer > 0) this.shieldFlashTimer--;
+                if (this.base.hp <= 0) return;
+                if (this.isAI) {
+                    this.runAI(dt);
+                    this.processTyping(dt);
+                }
+            }
+
+            runAI(dt) {
+                if (!window.AILogic) {
+                    throw new Error('AI logic module missing');
+                }
+                window.AILogic.run(this, dt);
+            }
+
+            queueCommand(cmdStr) {
+                if (!window.AILogic) {
+                    throw new Error('AI logic module missing');
+                }
+                window.AILogic.queue(this, cmdStr);
+            }
+
+            processTyping(dt) {
+                if (!window.AILogic) {
+                    throw new Error('AI logic module missing');
+                }
+                window.AILogic.processTyping(this, dt);
+            }
+
+            executeCommand(cmd) {
+                let parts = cmd.split(' ');
+                
+                if (cmd === 'worker') {
+                    if (this.resources.compute >= CONFIG.costs.worker.compute) {
+                        this.resources.compute -= CONFIG.costs.worker.compute;
+                        spawnUnit('worker', this);
+                        return true;
+                    }
+                    return false;
+                } else if (cmd === 'soldier') {
+                    // Check for compiler
+                    let hasCompiler = buildings.some(b => b.owner === this && b.type === 'compiler');
+                    if (!hasCompiler) {
+                        if (this.team === 'player') log("Error: Compiler required for soldiers.", "error");
+                        return false;
+                    }
+
+                    if (this.resources.compute >= CONFIG.costs.soldier.compute && this.resources.data >= CONFIG.costs.soldier.data) {
+                        this.resources.compute -= CONFIG.costs.soldier.compute;
+                        this.resources.data -= CONFIG.costs.soldier.data;
+                        spawnUnit('soldier', this);
+                        return true;
+                    }
+                    return false;
+                } else if (cmd === 'build compiler') {
+                    if (this.resources.compute >= CONFIG.costs.compiler.compute && this.resources.data >= CONFIG.costs.compiler.data) {
+                         this.resources.compute -= CONFIG.costs.compiler.compute;
+                         this.resources.data -= CONFIG.costs.compiler.data;
+                         placeBuilding('compiler', this);
+                         return true;
+                    }
+                    return false;
+                } else if (parts[0] === 'build' && parts[1] === 'turret') {
+                    if (this.resources.compute >= CONFIG.costs.turret.compute && this.resources.data >= CONFIG.costs.turret.data) {
+                        this.resources.compute -= CONFIG.costs.turret.compute;
+                        this.resources.data -= CONFIG.costs.turret.data;
+                        // Parse clock position if provided (e.g., "build turret 12")
+                        let clockPosition = parts[2] ? parseFloat(parts[2]) : null;
+                        let angle = null;
+                        if (clockPosition !== null && !isNaN(clockPosition)) {
+                            // Convert clock position to angle in radians
+                            // 12 o'clock = top = -90° = -π/2, 3 o'clock = right = 0°, etc.
+                            angle = (clockPosition * Math.PI / 6) - Math.PI / 2;
+                        }
+                        placeBuilding('turret', this, angle);
+                        return true;
+                    }
+                    return false;
+                } else if (cmd === 'build solar') {
+                    if (this.resources.compute >= CONFIG.costs.solar.compute && this.resources.data >= CONFIG.costs.solar.data) {
+                        this.resources.compute -= CONFIG.costs.solar.compute;
+                        this.resources.data -= CONFIG.costs.solar.data;
+                        placeBuilding('solar', this);
+                        return true;
+                    }
+                    return false;
+                } else if (cmd === 'attack') {
+                    entities.forEach(e => { if(e.owner === this && e.type === 'soldier') e.state = 'ATTACK'; });
+                    return true;
+                } else if (cmd === 'assault') {
+                    entities.forEach(e => { if(e.owner === this && e.type === 'soldier') e.state = 'ASSAULT'; });
+                    return true;
+                } else if (cmd === 'defend') {
+                    entities.forEach(e => { if(e.owner === this && e.type === 'soldier') e.state = 'DEFEND'; });
+                    return true;
+                } else if (parts[0] === 'hack') {
+                    applyHack(parts[1]);
+                    return true;
+                } else if (parts[0] === 'cure') {
+                    applyCure(parts[1], this);
+                    return true;
+                } else if (parts[0] === 'sell') {
+                    sellAsset(this, parts[1], this !== player);
+                    return true;
+                }
+                return false;
+            }
+            
+            takeDamage(amount) {
+                if (this.baseShield) {
+                    amount *= CONFIG.shield.damageReduction;
+                    this.shieldFlashTimer = CONFIG.shield.flashTimer;
+                }
+                this.base.hp -= amount;
+            }
+        }
+
+        class Entity {
+            constructor(x, y, type, owner) {
+                this.x = x;
+                this.y = y;
+                this.type = type; 
+                this.owner = owner; 
+                let unitConfig = CONFIG.units[type];
+                this.radius = unitConfig.radius;
+                let name = getUniqueSingleWordName();
+                this.name = name.charAt(0).toUpperCase() + name.slice(1);
+                this.shield = true; 
+                this.state = 'IDLE'; 
+                this.target = null;
+                this.targetType = null; // For class-based targeting
+                this.holding = 0;
+                this.resourceType = null; 
+                this.hp = unitConfig.hp;
+                this.maxHp = this.hp;
+                this.speed = unitConfig.speed;
+                this.range = unitConfig.range;
+                this.cooldown = 0;
+                this.shieldFlashTimer = 0;
+                this.costPaid = { compute: 0, data: 0 };
+            }
+
+            update(dt) {
+                if (this.shieldFlashTimer > 0) this.shieldFlashTimer--;
+                if (this.cooldown > 0) this.cooldown -= dt;
+
+                // Apply separation to prevent clustering (always active)
+                this.applySeparation(dt);
+
+                // AI Gather
+                if (this.owner.isAI && this.type === 'worker' && this.state === 'IDLE') {
+                    if (!this.resourceType) this.resourceType = Math.random() > 0.5 ? 'compute' : 'data';
+                    this.target = findNearestResource(this.x, this.y, this.resourceType);
+                    if (this.target) this.state = 'GATHER';
+                }
+
+                // Logic
+                if (this.state === 'MOVE' && this.targetPos) {
+                    this.moveTo(this.targetPos);
+                    if (this.distToPos(this.targetPos) < 2) {
+                        this.state = 'IDLE';
+                        this.targetPos = null;
+                    }
+                }
+                else if (this.state === 'GATHER') {
+                    if (!this.target || this.target.amount <= 0) {
+                        this.target = findNearestResource(this.x, this.y, this.resourceType);
+                        if (!this.target) { this.state = 'IDLE'; return; }
+                    }
+                    if (this.distToPos(this.target) > this.range + this.target.radius) {
+                        this.moveTo(this.target);
+                    } else {
+                        if (this.cooldown <= 0) {
+                            this.cooldown = CONFIG.units.worker.gatherCooldown; 
+                            this.holding = CONFIG.gatherRate;
+                            this.target.amount -= this.holding;
+                            let c = this.resourceType === 'compute' ? CONFIG.colors.compute : CONFIG.colors.data;
+                            createParticle(this.x, this.y, '+', c);
+                            if (this.target.amount <= 0) {
+                                nodes = nodes.filter(n => n !== this.target);
+                                this.target = null;
+                            }
+                            this.state = 'RETURN';
+                        }
+                    }
+                }
+                else if (this.state === 'RETURN') {
+                    if (this.distToPos(this.owner.base) > this.owner.base.radius) {
+                        this.moveTo(this.owner.base);
+                    } else {
+                        if (this.resourceType === 'compute') {
+                            this.owner.resources.compute += this.holding;
+                            if (battleStats.commanders.has(this.owner)) {
+                                battleStats.commanders.get(this.owner).resourcesCollected.compute += this.holding;
+                            }
+                        }
+                        if (this.resourceType === 'data') {
+                            this.owner.resources.data += this.holding;
+                            if (battleStats.commanders.has(this.owner)) {
+                                battleStats.commanders.get(this.owner).resourcesCollected.data += this.holding;
+                            }
+                        }
+                        createParticle(this.owner.base.x, this.owner.base.y - 20, `+${this.holding}`, this.owner.team === 'player' ? '#fff' : '#f99');
+                        this.holding = 0;
+                        this.state = 'GATHER';
+                    }
+                }
+                else if (this.state === 'DEFEND') {
+                    const defendRange = CONFIG.units.defendRange;
+                    const returnRange = CONFIG.units.returnRange;
+                    const filterTarget = (t) => {
+                        let pos = t instanceof Commander ? t.base : t;
+                        return Math.hypot(pos.x - this.owner.base.x, pos.y - this.owner.base.y) <= defendRange;
+                    };
+
+                    if (this.target && (this.target.hp <= 0 || (this.target.base && this.target.base.hp <= 0))) {
+                        this.target = null;
+                    }
+
+                    if (!this.target) {
+                        this.target = findBestTargetByPriority(this.x, this.y, this.owner, this.range, filterTarget);
+                        if (this.target) this.targetType = null;
+                    } else {
+                        let tPos = this.target instanceof Commander ? this.target.base : this.target;
+                        if (Math.hypot(tPos.x - this.owner.base.x, tPos.y - this.owner.base.y) > defendRange + 20) {
+                            this.target = null;
+                        }
+                    }
+
+                    if (this.target) {
+                        let tPos = this.target instanceof Commander ? this.target.base : this.target;
+                        let d = this.distToPos(tPos);
+                        if (d > this.range) {
+                            this.moveTo(tPos);
+                            let distFromBase = Math.hypot(this.x - this.owner.base.x, this.y - this.owner.base.y);
+                            if (distFromBase > defendRange) {
+                                // pull back toward base
+                                this.moveTo(this.owner.base);
+                            }
+                        } else {
+                            if (this.cooldown <= 0) {
+                                shootProjectile(this.x, this.y, this.target, this.owner.team, this.owner);
+                                this.cooldown = CONFIG.units.soldier.attackCooldown; 
+                            }
+                        }
+                    } else {
+                        if (this.distToPos(this.owner.base) > returnRange) {
+                            this.moveTo(this.owner.base);
+                        }
+                    }
+                }
+                else if (this.state === 'ATTACK' || this.state === 'ASSAULT') {
+                    // 1. Validating current target
+                    if (this.target && (this.target.hp <= 0 || (this.target.base && this.target.base.hp <= 0))) {
+                        this.target = null;
+                    }
+
+                    // 2. Acquiring new target
+                    if (!this.target) {
+                        if (this.state === 'ASSAULT') {
+                            // Prioritize Cores
+                            let targets = this.owner.team === 'player' ? enemies : [player];
+                            targets = targets.filter(t => t.base.hp > 0);
+                            if (targets.length > 0) {
+                                let minD = Infinity;
+                                targets.forEach(t => {
+                                    let d = Math.hypot(t.base.x - this.x, t.base.y - this.y);
+                                    if(d < minD) { minD = d; this.target = t; }
+                                });
+                            }
+                        } else if (this.targetType) {
+                            // Class Targeting
+                            this.target = findNearestTargetByClass(this.x, this.y, this.owner, this.targetType);
+                        } else {
+                            // Priority-based target selection
+                            this.target = findBestTargetByPriority(this.x, this.y, this.owner, this.range);
+                        }
+                        
+                        if (!this.target) { this.state = 'IDLE'; return; }
+                    }
+
+                    // 3. Acting
+                    // Handle Commander Target (Core) vs Entity/Building Target
+                    let tPos = this.target instanceof Commander ? this.target.base : this.target;
+
+                    let d = this.distToPos(tPos);
+                    if (d > this.range) {
+                        this.moveTo(tPos);
+                    } else {
+                        if (this.cooldown <= 0) {
+                            shootProjectile(this.x, this.y, this.target, this.owner.team, this.owner);
+                            this.cooldown = CONFIG.units.soldier.attackCooldown; 
+                        }
+                    }
+                }
+            }
+
+            moveTo(pos) {
+                let dx = pos.x - this.x;
+                let dy = pos.y - this.y;
+                let dist = Math.sqrt(dx*dx + dy*dy);
+                if (dist > 0) {
+                    this.x += (dx/dist) * this.speed;
+                    this.y += (dy/dist) * this.speed;
+                }
+            }
+
+            applySeparation(dt) {
+                // Separation force to prevent units from clustering
+                const separationRadius = 30; // Distance threshold for separation
+                const separationStrength = 0.4; // How strong the separation force is
+                
+                let sepX = 0;
+                let sepY = 0;
+                let neighborCount = 0;
+                
+                entities.forEach(other => {
+                    if (other === this || other.hp <= 0) return;
+                    
+                    let dx = this.x - other.x;
+                    let dy = this.y - other.y;
+                    let dist = Math.hypot(dx, dy);
+                    
+                    // Only apply separation if units are very close
+                    if (dist > 0 && dist < separationRadius) {
+                        // Normalize and weight by distance (closer = stronger repulsion)
+                        let weight = (separationRadius - dist) / separationRadius;
+                        sepX += (dx / dist) * weight;
+                        sepY += (dy / dist) * weight;
+                        neighborCount++;
+                    }
+                });
+                
+                // Apply separation force (subtle, so it doesn't override main behavior)
+                if (neighborCount > 0) {
+                    let sepDist = Math.hypot(sepX, sepY);
+                    if (sepDist > 0) {
+                        // Normalize and apply with reduced strength
+                        sepX = (sepX / sepDist) * separationStrength;
+                        sepY = (sepY / sepDist) * separationStrength;
+                        this.x += sepX;
+                        this.y += sepY;
+                    }
+                }
+            }
+
+            distToPos(pos) { return Math.hypot(pos.x - this.x, pos.y - this.y); }
+
+            takeDamage(amount) {
+                if (this.shield) {
+                    amount *= CONFIG.shield.damageReduction;
+                    this.shieldFlashTimer = CONFIG.shield.flashTimer;
+                }
+                this.hp -= amount;
+            }
+
+            draw() {
+                let c;
+                if (this.owner === ally) {
+                    c = CONFIG.colors.ally;
+                } else if (this.owner.team === 'player') {
+                    c = CONFIG.colors.player;
+                } else {
+                    c = CONFIG.colors.enemy;
+                }
+                ctx.fillStyle = this.type === 'worker' ? c.worker : c.soldier;
+                
+                if (this.shield) {
+                    let sColor;
+                    if (this.shieldFlashTimer > 0) {
+                        // Rapidly cycle through colors when hit
+                        const flashColors = ['#ffffff', '#ffff00', '#ff00ff', '#00ffff', '#ff0000', '#00ff00'];
+                        const colorIndex = Math.floor((10 - this.shieldFlashTimer) / 2) % flashColors.length;
+                        sColor = flashColors[colorIndex];
+                    } else {
+                        if (this.owner === ally) {
+                            sColor = '#00aaff';
+                        } else {
+                            sColor = this.owner.team === 'player' ? '#00ffff' : '#ff5555';
+                        }
+                    }
+                    ctx.strokeStyle = sColor;
+                    ctx.lineWidth = this.shieldFlashTimer > 0 ? 3 : 1;
+                    ctx.beginPath(); ctx.arc(this.x, this.y, this.radius + 4, 0, Math.PI * 2); ctx.stroke();
+                }
+
+                ctx.beginPath();
+                if(this.type === 'worker') {
+                    ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                } else {
+                    ctx.moveTo(this.x, this.y - this.radius);
+                    ctx.lineTo(this.x + this.radius, this.y + this.radius);
+                    ctx.lineTo(this.x - this.radius, this.y + this.radius);
+                }
+                ctx.fill();
+                
+                if (this.holding > 0) {
+                    ctx.fillStyle = this.resourceType === 'compute' ? CONFIG.colors.compute : CONFIG.colors.data;
+                    ctx.beginPath(); ctx.arc(this.x, this.y - 8, 3, 0, Math.PI*2); ctx.fill();
+                }
+
+                ctx.fillStyle = '#fff';
+                ctx.font = '10px monospace';
+                ctx.textAlign = 'center';
+                ctx.fillText(this.name, this.x, this.y - 10);
+            }
+        }
+
+        class Building {
+            constructor(x, y, type, owner) {
+                this.x = x;
+                this.y = y;
+                this.type = type;
+                this.owner = owner;
+                this.radius = CONFIG.buildings.radius;
+                let name = getUniqueSingleWordName();
+                this.name = name.charAt(0).toUpperCase() + name.slice(1);
+                this.shield = true;
+                this.hp = CONFIG.buildings.hp;
+                this.maxHp = CONFIG.buildings.hp;
+                this.cooldown = 0;
+                this.angle = Math.random() * Math.PI * 2;
+                this.shieldFlashTimer = 0;
+                this.costPaid = { compute: 0, data: 0 };
+            }
+
+            update(dt) {
+                if (this.shieldFlashTimer > 0) this.shieldFlashTimer--;
+                if (this.cooldown > 0) this.cooldown -= dt;
+
+                if (this.type === 'turret') {
+                    if (this.cooldown <= 0) {
+                        let target = findNearestTarget(this.x, this.y, this.owner, CONFIG.buildings.turret.range);
+                        if (target) {
+                            shootProjectile(this.x, this.y, target, this.owner.team, this.owner);
+                            this.cooldown = CONFIG.buildings.turret.cooldown;
+                            this.angle = Math.atan2((target.base ? target.base.y : target.y) - this.y, (target.base ? target.base.x : target.x) - this.x);
+                        }
+                    }
+                } else if (this.type === 'solar') {
+                    if (this.cooldown <= 0) {
+                        let increase = CONFIG.buildings.solar.increase;
+                        this.owner.resources.compute += increase;
+                        if (battleStats.commanders.has(this.owner)) {
+                            battleStats.commanders.get(this.owner).resourcesCollected.compute += increase;
+                        }
+                        createParticle(this.x, this.y - 10, `+${increase}`, CONFIG.colors.compute);
+                        this.cooldown = CONFIG.buildings.solar.cooldown;
+                    }
+                }
+            }
+
+            takeDamage(amount) {
+                if (this.shield) {
+                    amount *= CONFIG.shield.damageReduction;
+                    this.shieldFlashTimer = CONFIG.shield.flashTimer;
+                }
+                this.hp -= amount;
+            }
+
+            draw() {
+                let c = this.owner.team === 'player' ? CONFIG.colors.player : CONFIG.colors.enemy;
+                
+                // Shield
+                if (this.shield) {
+                    let sColor;
+                    if (this.shieldFlashTimer > 0) {
+                        // Rapidly cycle through colors when hit
+                        const flashColors = ['#ffffff', '#ffff00', '#ff00ff', '#00ffff', '#ff0000', '#00ff00'];
+                        const colorIndex = Math.floor((10 - this.shieldFlashTimer) / 2) % flashColors.length;
+                        sColor = flashColors[colorIndex];
+                    } else {
+                        sColor = this.owner.team === 'player' ? '#00ffff' : '#ff5555';
+                    }
+                    ctx.strokeStyle = sColor;
+                    ctx.lineWidth = this.shieldFlashTimer > 0 ? 3 : 1;
+                    ctx.beginPath(); ctx.arc(this.x, this.y, 18, 0, Math.PI*2); ctx.stroke();
+                }
+
+                ctx.fillStyle = this.type === 'turret' ? c.turret : (this.type === 'compiler' ? c.compiler : c.solar);
+                
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                ctx.fillRect(-10, -10, 20, 20);
+                if (this.type === 'turret') {
+                    ctx.rotate(this.angle);
+                    ctx.fillStyle = '#fff'; ctx.fillRect(0, -2, 15, 4);
+                } else if (this.type === 'compiler') {
+                    ctx.fillStyle = '#000'; ctx.fillText('{}', -4, 4);
+                } else {
+                    ctx.fillStyle = '#111'; ctx.fillRect(-8, -8, 16, 16);
+                    ctx.fillStyle = c.solar; ctx.globalAlpha = 0.7;
+                    ctx.fillRect(-6, -6, 5, 12); ctx.fillRect(1, -6, 5, 12);
+                    ctx.globalAlpha = 1.0;
+                }
+                ctx.restore();
+                
+                if (this.hp < this.maxHp) {
+                    let hpPct = this.hp / this.maxHp;
+                    ctx.fillStyle = 'red'; ctx.fillRect(this.x - 10, this.y + 14, 20, 3);
+                    ctx.fillStyle = '#0f0'; ctx.fillRect(this.x - 10, this.y + 14, 20 * hpPct, 3);
+                }
+
+                ctx.fillStyle = '#fff';
+                ctx.font = '10px monospace';
+                ctx.textAlign = 'center';
+                ctx.fillText(this.name, this.x, this.y - 15);
+            }
+        }
+
+        // --- Logic Functions ---
+
+        function init() {
+            canvas = document.getElementById('gameCanvas');
+            ctx = canvas.getContext('2d');
+            resize();
+            window.addEventListener('resize', resize);
+            setupLoadOverlayHandlers();
+            resetGame();
+            // Focus command input on page load
+            ui.input.focus();
+            requestAnimationFrame(gameLoop);
+        }
+
+        function resetGame() {
+            ui.overlay.innerHTML = '';
+            ui.overlay.style.opacity = 0;
+            ui.log.innerHTML = '';
+            ui.diff.innerText = difficultyScore.toFixed(1);
+            
+            log('System initialized...', 'system');
+            
+            gameStatus = 'PLAYING';
+            pauseReasons.clear();
+            gamePaused = false;
+            entities = [];
+            buildings = [];
+            nodes = [];
+            particles = [];
+            projectiles = [];
+
+            player = new Commander('player', width/2, height/2, 0);
+            
+            // Create Ally (300px to the right - 1.5x original distance)
+            ally = new Commander('player', width/2 + 300, height/2, difficultyScore, true);
+            ally.color = '#33ffff';
+            ally.baseName = getUniqueName();
+            
+            // Configure enemies with increased difficulty to compensate for ally
+            configureEnemies(difficultyScore + 5.0);
+            generateResources();
+            
+            // Initialize battle stats
+            battleStats.startTime = Date.now();
+            battleStats.commanders.clear();
+            [player, ally, ...enemies].forEach(comm => {
+                if (comm) {
+                    battleStats.commanders.set(comm, {
+                        name: comm.baseName,
+                        team: comm.team === 'player' ? (comm.isAI ? 'ALLY' : 'CPU') : 'VIRUS',
+                        resourcesCollected: { compute: 0, data: 0 },
+                        unitsCreated: 0,
+                        unitsDestroyed: 0,
+                        unitsLost: 0
+                    });
+                }
+            });
+        }
+
+        function configureEnemies(diff) {
+            enemies = [];
+            let count = 1;
+            if (diff > 5.0) count = 2;
+            if (diff > 10.0) count = 3;
+            if (diff > 15.0) count = 4;
+
+            let modifier = 1 + 0.3 * (count - 1);
+            let totalCPS = diff / modifier;
+            let cpsPerEnemy = totalCPS / count;
+            if (cpsPerEnemy < 1.0) cpsPerEnemy = 1.0;
+
+            for(let i=0; i<count; i++) {
+                let angle = (i / count) * Math.PI * 2 + (Math.PI/4);
+                // Push to edges: Distance is center to corner essentially, minus some padding
+                // Increased by 1.5x: (Math.min(width, height) / 2 - 40) * 1.5
+                let dist = (Math.min(width, height) / 2 - 40) * 1.5;
+                let ex = player.base.x + Math.cos(angle) * dist;
+                let ey = player.base.y + Math.sin(angle) * dist;
+                enemies.push(new Commander('enemy', ex, ey, cpsPerEnemy));
+            }
+            
+            log(`Spawning ${count} enemies at perimeter.`, 'system');
+        }
+
+        function resize() {
+            const wrapper = document.getElementById('canvas-wrapper');
+            const newRenderWidth = Math.max(wrapper.offsetWidth, 1);
+            const newRenderHeight = Math.max(wrapper.offsetHeight, 1);
+            canvas.width = newRenderWidth;
+            canvas.height = newRenderHeight;
+            renderWidth = newRenderWidth;
+            renderHeight = newRenderHeight;
+            if (!width || !height) {
+                width = newRenderWidth;
+                height = newRenderHeight;
+            }
+            worldScale = Math.min(renderWidth / width, renderHeight / height);
+            renderOffsetX = (renderWidth - width * worldScale) / 2;
+            renderOffsetY = (renderHeight - height * worldScale) / 2;
+        }
+
+        function generateResources() {
+            nodes = [];
+            for(let i=0; i<12; i++) nodes.push({ x: Math.random()*(width-100)+50, y: Math.random()*(height-100)+50, type: 'compute', amount: 500, radius: 12 });
+            for(let i=0; i<12; i++) nodes.push({ x: Math.random()*(width-100)+50, y: Math.random()*(height-100)+50, type: 'data', amount: 500, radius: 12 });
+            nodes = nodes.filter(n => {
+                if (Math.hypot(n.x - player.base.x, n.y - player.base.y) < 120) return false;
+                for(let e of enemies) if (Math.hypot(n.x - e.base.x, n.y - e.base.y) < 100) return false;
+                return true;
+            });
+            // Track initial compute total
+            initialBitsTotal = nodes.filter(n => n.type === 'compute').reduce((sum, n) => sum + n.amount, 0);
+        }
+
+        function findNearestResource(x, y, type) {
+            let closest = null;
+            let minDist = Infinity;
+            nodes.forEach(n => {
+                if (n.type !== type) return;
+                let d = (n.x - x)**2 + (n.y - y)**2;
+                if (d < minDist) { minDist = d; closest = n; }
+            });
+            return closest;
+        }
+
+        function getCostForType(type) {
+            const cost = CONFIG.costs[type];
+            if (!cost) return { compute: 0, data: 0 };
+            return {
+                compute: cost.compute || 0,
+                data: cost.data || 0
+            };
+        }
+
+        function findNearestTarget(x, y, myOwner, limitRange = Infinity) {
+            let closest = null;
+            let minDist = Infinity;
+            let targets = [];
+            if (myOwner.team === 'player') {
+                enemies.forEach(comm => {
+                    if (comm.base.hp > 0) targets.push(comm); // Push commander for base
+                    entities.forEach(e => { if(e.owner === comm) targets.push(e); });
+                    buildings.forEach(b => { if(b.owner === comm) targets.push(b); });
+                });
+            } else {
+                if (player.base.hp > 0) targets.push(player);
+                if (ally && ally.base.hp > 0) targets.push(ally);
+                entities.forEach(e => { if(e.owner.team === 'player') targets.push(e); });
+                buildings.forEach(b => { if(b.owner.team === 'player') targets.push(b); });
+            }
+            targets.forEach(t => {
+                let tx = t instanceof Commander ? t.base.x : t.x;
+                let ty = t instanceof Commander ? t.base.y : t.y;
+                let d = Math.hypot(tx - x, ty - y);
+                if (d < minDist && d <= limitRange) { minDist = d; closest = t; }
+            });
+            return closest;
+        }
+
+        function findBestTargetByPriority(x, y, myOwner, attackerRange, targetFilter = null) {
+            let targets = [];
+            let opposingTeam = myOwner.team === 'player' ? 'enemy' : 'player';
+            
+            // Collect all potential targets
+            if (myOwner.team === 'player') {
+                enemies.forEach(comm => {
+                    if (comm.base.hp > 0) targets.push(comm);
+                    entities.forEach(e => { if(e.owner === comm && e.hp > 0) targets.push(e); });
+                    buildings.forEach(b => { if(b.owner === comm && b.hp > 0) targets.push(b); });
+                });
+            } else {
+                if (player.base.hp > 0) targets.push(player);
+                if (ally && ally.base.hp > 0) targets.push(ally);
+                entities.forEach(e => { if(e.owner.team === 'player' && e.hp > 0) targets.push(e); });
+                buildings.forEach(b => { if(b.owner.team === 'player' && b.hp > 0) targets.push(b); });
+            }
+            
+            let bestTarget = null;
+            let bestScore = -Infinity;
+            
+            targets.forEach(t => {
+                if (targetFilter && !targetFilter(t)) return;
+                let tx = t instanceof Commander ? t.base.x : t.x;
+                let ty = t instanceof Commander ? t.base.y : t.y;
+                let distance = Math.hypot(tx - x, ty - y);
+                
+                let score = 0;
+                
+                // Is soldier? += 20
+                if (t instanceof Entity && t.type === 'soldier') {
+                    score += 20;
+                }
+                
+                // Is shielded? -= 50
+                let isShielded = false;
+                if (t instanceof Commander) {
+                    isShielded = t.baseShield;
+                } else if (t.shield !== undefined) {
+                    isShielded = t.shield;
+                }
+                if (isShielded) {
+                    score -= 50;
+                }
+                
+                // Is attacking? += 20
+                let isAttacking = false;
+                let isAttackingCore = false;
+                if (t instanceof Entity) {
+                    isAttacking = (t.state === 'ATTACK' || t.state === 'ASSAULT');
+                    if (isAttacking && t.target instanceof Commander) {
+                        // Check if target is attacking a core from myOwner's team
+                        if (myOwner.team === 'player') {
+                            // If myOwner is player, check if enemy is attacking player's core
+                            isAttackingCore = (t.target === myOwner);
+                        } else {
+                            // If myOwner is enemy, check if player unit is attacking enemy core
+                            isAttackingCore = enemies.includes(t.target);
+                        }
+                    }
+                }
+                if (isAttacking) {
+                    score += 20;
+                }
+                
+                // Is attacking core? += 20 more
+                if (isAttackingCore) {
+                    score += 20;
+                }
+                
+                // Is outside of range? -= 10
+                if (distance > attackerRange) {
+                    score -= 10;
+                }
+                
+                // Is 2x outside of range? -= 10
+                if (distance > attackerRange * 2) {
+                    score -= 10;
+                }
+                
+                if (score > bestScore) {
+                    bestScore = score;
+                    bestTarget = t;
+                }
+            });
+            
+            return bestTarget;
+        }
+
+        function findNearestTargetByClass(x, y, myOwner, typeClass) {
+            let closest = null;
+            let minDist = Infinity;
+            let targets = [];
+            let opposingTeam = myOwner.team === 'player' ? 'enemy' : 'player';
+            
+            if (typeClass === 'core') {
+                if (opposingTeam === 'enemy') enemies.forEach(e => { if(e.base.hp>0) targets.push(e); });
+                else {
+                    if (player.base.hp > 0) targets.push(player);
+                    if (ally && ally.base.hp > 0) targets.push(ally);
+                }
+            } else {
+                // Units
+                entities.forEach(e => {
+                    if(e.owner.team === opposingTeam) {
+                        if (typeClass === 'worker' && e.type === 'worker') targets.push(e);
+                        if (typeClass === 'soldier' && e.type === 'soldier') targets.push(e);
+                    }
+                });
+                // Buildings
+                buildings.forEach(b => {
+                    if(b.owner.team === opposingTeam) {
+                        if (typeClass === 'turret' && b.type === 'turret') targets.push(b);
+                    }
+                });
+            }
+
+            targets.forEach(t => {
+                let tx = t instanceof Commander ? t.base.x : t.x;
+                let ty = t instanceof Commander ? t.base.y : t.y;
+                let d = Math.hypot(tx - x, ty - y);
+                if (d < minDist) { minDist = d; closest = t; }
+            });
+            return closest;
+        }
+
+        function findEntityByName(name) {
+            // Check units
+            let u = entities.find(e => e.name === name);
+            if (u) return u;
+            // Check buildings
+            let b = buildings.find(e => e.name === name);
+            if (b) return b;
+                // Check Commanders
+                if (player.baseName === name) return player;
+                if (ally && ally.baseName === name) return ally;
+                let e = enemies.find(en => en.baseName === name);
+            if (e) return e;
+            return null;
+        }
+
+        function sellAsset(owner, targetName, silent = false) {
+            let target = findEntityByName(targetName);
+            if (!target) {
+                if (owner === player && !silent) log(`Cannot sell "${targetName}": not found.`, 'error');
+                return false;
+            }
+            if (target instanceof Commander) {
+                if (owner === player && !silent) log('Cannot sell a core.', 'error');
+                return false;
+            }
+            if (target.owner !== owner) {
+                if (owner === player && !silent) log(`Cannot sell "${targetName}": not under your control.`, 'error');
+                return false;
+            }
+            if (!target.costPaid) target.costPaid = { compute: 0, data: 0 };
+            let refundCompute = Math.floor(target.costPaid.compute * SELL_REFUND_RATE);
+            let refundData = Math.floor(target.costPaid.data * SELL_REFUND_RATE);
+            owner.resources.compute += refundCompute;
+            owner.resources.data += refundData;
+            if (target instanceof Entity) {
+                entities = entities.filter(e => e !== target);
+            } else {
+                buildings = buildings.filter(b => b !== target);
+            }
+            createParticle(target.x, target.y, 'SELL', '#ffff00', true);
+            if (owner === player && !silent) {
+                let parts = [];
+                if (refundCompute > 0) parts.push(`${refundCompute} Compute`);
+                if (refundData > 0) parts.push(`${refundData} Data`);
+                let refundText = parts.length ? parts.join(' & ') : '0';
+                log(`Sold ${targetName} for ${refundText}.`, 'success');
+            }
+            return true;
+        }
+
+        /**
+         * Creates a JSON-friendly deep clone of the provided payload.
+         * side-effects: none
+         */
+        function cloneData(payload) {
+            if (payload === undefined) return undefined;
+            return JSON.parse(JSON.stringify(payload));
+        }
+
+        /**
+         * Generates a serializable snapshot of the entire game state.
+         * side-effects: none
+         */
+        function captureGameState() {
+            if (!player) {
+                throw new Error('Cannot save before the battlefield is initialized.');
+            }
+
+            return {
+                version: SAVE_FILE_VERSION,
+                timestamp: Date.now(),
+                difficultyScore,
+                gameStatus,
+                gamePaused,
+                initialBitsTotal,
+                player: serializeCommander(player),
+                ally: ally ? serializeCommander(ally) : null,
+                enemies: enemies.map(serializeCommander),
+                entities: entities.map(serializeEntity),
+                buildings: buildings.map(serializeBuilding),
+                nodes: nodes.map(serializeNode),
+                battleStats: serializeBattleStats()
+            };
+        }
+
+        /**
+         * Creates a downloadable JSON file containing the current world snapshot.
+         * side-effects: triggers a browser download and logs the result.
+         */
+        function saveGameToFile() {
+            const snapshot = captureGameState();
+            const json = JSON.stringify(snapshot, null, 2);
+            const blob = new Blob([json], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const anchor = document.createElement('a');
+            anchor.href = url;
+            anchor.download = `type_and_conquer_save_${Date.now()}.json`;
+            document.body.appendChild(anchor);
+            anchor.click();
+            document.body.removeChild(anchor);
+            URL.revokeObjectURL(url);
+            log('Game saved to JSON.', 'success');
+        }
+
+        /**
+         * Serializes commander state into plain data.
+         * side-effects: none
+         */
+        function serializeCommander(commander) {
+            return {
+                team: commander.team,
+                isAI: commander.isAI,
+                baseName: commander.baseName,
+                base: cloneData(commander.base),
+                baseShield: commander.baseShield,
+                resources: cloneData(commander.resources),
+                cps: commander.cps,
+                commandQueue: commander.commandQueue ? [...commander.commandQueue] : [],
+                typingCurrent: commander.typingCurrent ? cloneData(commander.typingCurrent) : { text: '', progress: 0 },
+                aiTimer: commander.aiTimer,
+                color: commander.color,
+                shieldFlashTimer: commander.shieldFlashTimer
+            };
+        }
+
+        /**
+         * Serializes entity state into plain data.
+         * side-effects: none
+         */
+        function serializeEntity(entity) {
+            return {
+                name: entity.name,
+                type: entity.type,
+                owner: entity.owner ? entity.owner.baseName : null,
+                x: entity.x,
+                y: entity.y,
+                hp: entity.hp,
+                maxHp: entity.maxHp,
+                shield: entity.shield,
+                shieldFlashTimer: entity.shieldFlashTimer,
+                state: entity.state,
+                resourceType: entity.resourceType,
+                holding: entity.holding,
+                targetPos: entity.targetPos ? cloneData(entity.targetPos) : null,
+                targetType: entity.targetType,
+                cooldown: entity.cooldown,
+                costPaid: cloneData(entity.costPaid),
+                targetRef: serializeTargetReference(entity.target)
+            };
+        }
+
+        /**
+         * Serializes building state into plain data.
+         * side-effects: none
+         */
+        function serializeBuilding(building) {
+            return {
+                name: building.name,
+                type: building.type,
+                owner: building.owner ? building.owner.baseName : null,
+                x: building.x,
+                y: building.y,
+                hp: building.hp,
+                maxHp: building.maxHp,
+                shield: building.shield,
+                shieldFlashTimer: building.shieldFlashTimer,
+                cooldown: building.cooldown,
+                angle: building.angle,
+                costPaid: cloneData(building.costPaid)
+            };
+        }
+
+        /**
+         * Serializes resource nodes into plain data.
+         * side-effects: none
+         */
+        function serializeNode(node) {
+            return {
+                type: node.type,
+                x: node.x,
+                y: node.y,
+                amount: node.amount,
+                radius: node.radius
+            };
+        }
+
+        /**
+         * Converts the current battle stats map into a serializable structure.
+         * side-effects: none
+         */
+        function serializeBattleStats() {
+            const commanderStats = [];
+            battleStats.commanders.forEach((value, commander) => {
+                commanderStats.push({
+                    baseName: commander.baseName,
+                    stats: {
+                        name: value.name,
+                        team: value.team,
+                        resourcesCollected: value.resourcesCollected ? cloneData(value.resourcesCollected) : { compute: 0, data: 0 },
+                        unitsCreated: value.unitsCreated,
+                        unitsDestroyed: value.unitsDestroyed,
+                        unitsLost: value.unitsLost
+                    }
+                });
+            });
+            return {
+                startTime: battleStats.startTime,
+                commanders: commanderStats
+            };
+        }
+
+        /**
+         * Generates a reference descriptor for entity targets.
+         * side-effects: none
+         */
+        function serializeTargetReference(target) {
+            if (!target) return null;
+            if (target instanceof Commander) {
+                return { kind: 'commander', id: target.baseName };
+            }
+            if (target instanceof Entity) {
+                return { kind: 'entity', id: target.name };
+            }
+            if (target instanceof Building) {
+                return { kind: 'building', id: target.name };
+            }
+            if (target.baseName) {
+                return { kind: 'commander', id: target.baseName };
+            }
+            return null;
+        }
+
+        /**
+         * Applies a previously serialized world snapshot to the current session.
+         * side-effects: replaces the entire game state, updates UI, may adjust pause state.
+         */
+        function applyLoadedState(serialized) {
+            if (!serialized || typeof serialized !== 'object') {
+                throw new Error('Invalid save file.');
+            }
+            if (!serialized.player) {
+                throw new Error('Save missing player commander.');
+            }
+
+            if (serialized.version && serialized.version !== SAVE_FILE_VERSION) {
+                log(`Loading save from version ${serialized.version}. Current version is ${SAVE_FILE_VERSION}.`, 'system');
+            }
+
+            difficultyScore = typeof serialized.difficultyScore === 'number' ? serialized.difficultyScore : difficultyScore;
+            localStorage.setItem('cc_difficulty', difficultyScore);
+            ui.diff.innerText = difficultyScore.toFixed(1);
+            gameStatus = serialized.gameStatus || 'PLAYING';
+            pauseReasons.clear();
+            gamePaused = false;
+            if (serialized.gamePaused) {
+                pauseGame('USER', true);
+            }
+
+            const commanderMap = new Map();
+            player = deserializeCommander(serialized.player);
+            commanderMap.set(player.baseName, player);
+            ally = serialized.ally ? deserializeCommander(serialized.ally) : null;
+            if (ally) commanderMap.set(ally.baseName, ally);
+            enemies = (serialized.enemies || []).map((data) => {
+                const comm = deserializeCommander(data);
+                commanderMap.set(comm.baseName, comm);
+                return comm;
+            });
+
+            entities = [];
+            const pendingEntityTargets = [];
+            (serialized.entities || []).forEach((data) => {
+                const owner = commanderMap.get(data.owner);
+                if (!owner) return;
+                const entity = deserializeEntity(data, owner);
+                if (data.targetRef) {
+                    pendingEntityTargets.push({ entity, ref: data.targetRef });
+                }
+                entities.push(entity);
+            });
+
+            const entityMap = new Map(entities.map((e) => [e.name, e]));
+            buildings = [];
+            const buildingMap = new Map();
+            (serialized.buildings || []).forEach((data) => {
+                const owner = commanderMap.get(data.owner);
+                if (!owner) return;
+                const building = deserializeBuilding(data, owner);
+                buildings.push(building);
+                buildingMap.set(building.name, building);
+            });
+
+            nodes = (serialized.nodes || []).map(deserializeNode);
+            pendingEntityTargets.forEach(({ entity, ref }) => {
+                entity.target = resolveTargetReference(ref, commanderMap, entityMap, buildingMap);
+            });
+
+            projectiles = [];
+            particles = [];
+            initialBitsTotal = serialized.initialBitsTotal || nodes.filter(n => n.type === 'compute').reduce((sum, n) => sum + n.amount, 0);
+
+            battleStats.startTime = serialized.battleStats?.startTime || Date.now();
+            rebuildBattleStats(serialized.battleStats, commanderMap);
+        }
+
+        /**
+         * Reconstructs a commander instance from serialized data.
+         * side-effects: none
+         */
+        function deserializeCommander(data) {
+            if (!data.base) {
+                throw new Error('Commander base data missing in save.');
+            }
+            const commander = new Commander(data.team, data.base.x, data.base.y, data.cps, data.isAI);
+            commander.base = data.base ? cloneData(data.base) : commander.base;
+            commander.resources = data.resources ? cloneData(data.resources) : commander.resources;
+            commander.baseName = data.baseName;
+            commander.baseShield = data.baseShield !== undefined ? data.baseShield : commander.baseShield;
+            commander.commandQueue = data.commandQueue ? [...data.commandQueue] : [];
+            commander.typingCurrent = data.typingCurrent ? cloneData(data.typingCurrent) : { text: '', progress: 0 };
+            commander.aiTimer = data.aiTimer || 0;
+            commander.color = data.color || commander.color;
+            commander.shieldFlashTimer = data.shieldFlashTimer || 0;
+            return commander;
+        }
+
+        /**
+         * Reconstructs an entity instance from serialized data.
+         * side-effects: none
+         */
+        function deserializeEntity(data, owner) {
+            const entity = new Entity(data.x, data.y, data.type, owner);
+            entity.name = data.name || entity.name;
+            entity.hp = data.hp ?? entity.hp;
+            entity.maxHp = data.maxHp || entity.maxHp;
+            entity.shield = data.shield !== undefined ? data.shield : entity.shield;
+            entity.shieldFlashTimer = data.shieldFlashTimer || 0;
+            entity.state = data.state || 'IDLE';
+            entity.resourceType = data.resourceType || null;
+            entity.holding = data.holding || 0;
+            entity.targetPos = data.targetPos ? cloneData(data.targetPos) : null;
+            entity.targetType = data.targetType || null;
+            entity.cooldown = data.cooldown || 0;
+            entity.costPaid = data.costPaid ? cloneData(data.costPaid) : entity.costPaid;
+            entity.target = null;
+            return entity;
+        }
+
+        /**
+         * Reconstructs a building instance from serialized data.
+         * side-effects: none
+         */
+        function deserializeBuilding(data, owner) {
+            const building = new Building(data.x, data.y, data.type, owner);
+            building.name = data.name || building.name;
+            building.hp = data.hp ?? building.hp;
+            building.maxHp = data.maxHp || building.maxHp;
+            building.shield = data.shield !== undefined ? data.shield : building.shield;
+            building.shieldFlashTimer = data.shieldFlashTimer || 0;
+            building.cooldown = data.cooldown || 0;
+            building.angle = data.angle ?? building.angle;
+            building.costPaid = data.costPaid ? cloneData(data.costPaid) : building.costPaid;
+            return building;
+        }
+
+        /**
+         * Reconstructs a resource node from serialized data.
+         * side-effects: none
+         */
+        function deserializeNode(data) {
+            return {
+                type: data.type,
+                x: data.x,
+                y: data.y,
+                amount: data.amount,
+                radius: data.radius || 12
+            };
+        }
+
+        /**
+         * Resolves a serialized target reference back into a live object.
+         * side-effects: none
+         */
+        function resolveTargetReference(ref, commanderMap, entityMap, buildingMap) {
+            if (!ref) return null;
+            if (ref.kind === 'commander') return commanderMap.get(ref.id) || null;
+            if (ref.kind === 'entity') return entityMap.get(ref.id) || null;
+            if (ref.kind === 'building') return buildingMap.get(ref.id) || null;
+            return null;
+        }
+
+        /**
+         * Restores battle statistics for all commanders.
+         * side-effects: recreates battleStats.commanders map entries.
+         */
+        function rebuildBattleStats(serializedStats, commanderMap) {
+            const fallbackFor = (commander) => ({
+                name: commander.baseName,
+                team: commander.team === 'player' ? (commander.isAI ? 'ALLY' : 'CPU') : 'VIRUS',
+                resourcesCollected: { compute: 0, data: 0 },
+                unitsCreated: 0,
+                unitsDestroyed: 0,
+                unitsLost: 0
+            });
+
+            battleStats.commanders = new Map();
+            [player, ally, ...enemies].forEach((commander) => {
+                if (commander) {
+                    battleStats.commanders.set(commander, fallbackFor(commander));
+                }
+            });
+
+            if (!serializedStats?.commanders) return;
+
+            serializedStats.commanders.forEach((entry) => {
+                const commander = commanderMap.get(entry.baseName);
+                if (!commander) return;
+                const stats = entry.stats || fallbackFor(commander);
+                battleStats.commanders.set(commander, {
+                    name: stats.name || commander.baseName,
+                    team: stats.team || fallbackFor(commander).team,
+                    resourcesCollected: {
+                        compute: stats.resourcesCollected?.compute || 0,
+                        data: stats.resourcesCollected?.data || 0
+                    },
+                    unitsCreated: stats.unitsCreated || 0,
+                    unitsDestroyed: stats.unitsDestroyed || 0,
+                    unitsLost: stats.unitsLost || 0
+                });
+            });
+        }
+
+        function shootProjectile(x, y, target, team, attacker = null) {
+            projectiles.push({ x: x, y: y, target: target, speed: CONFIG.projectile.speed, team: team, attacker: attacker });
+        }
+
+        function createParticle(x, y, text, color, isExplosion = false) {
+            if (isExplosion) {
+                for(let i=0; i<10; i++) {
+                     let angle = Math.random() * Math.PI * 2;
+                     let speed = Math.random() * 2;
+                     particles.push({ 
+                         x: x, y: y, 
+                         vx: Math.cos(angle)*speed, vy: Math.sin(angle)*speed, 
+                         text: '.', color: color, life: 40 + Math.random()*20 
+                    });
+                }
+            } else {
+                particles.push({ x: x, y: y, text: text, color: color, life: 60, vx:0, vy: -0.5 });
+            }
+        }
+
+        function placeBuilding(type, owner, specifiedAngle = null) {
+            let angle = specifiedAngle !== null ? specifiedAngle : Math.random() * Math.PI * 2;
+            let dist = 60 + Math.random() * 60;
+            // Compilers build closer
+            if (type === 'compiler') dist = 40 + Math.random() * 20;
+            
+            // If angle is specified, try that exact position first
+            if (specifiedAngle !== null) {
+                let bx = owner.base.x + Math.cos(angle) * dist;
+                let by = owner.base.y + Math.sin(angle) * dist;
+                if (bx >= 20 && bx <= width-20 && by >= 20 && by <= height-20) {
+                    let overlap = buildings.some(b => Math.hypot(b.x - bx, b.y - by) < 30);
+                    if (!overlap) {
+                        buildings.push(new Building(bx, by, type, owner));
+                        createParticle(bx, by, 'BUILD', '#fff', true);
+                        return true;
+                    }
+                }
+                // If exact position failed, try nearby angles
+                for(let i=0; i<10; i++) {
+                    let testAngle = specifiedAngle + (i - 5) * 0.2;
+                    bx = owner.base.x + Math.cos(testAngle) * dist;
+                    by = owner.base.y + Math.sin(testAngle) * dist;
+                    if (bx < 20 || bx > width-20 || by < 20 || by > height-20) continue;
+                    overlap = buildings.some(b => Math.hypot(b.x - bx, b.y - by) < 30);
+                    if (!overlap) {
+                        buildings.push(new Building(bx, by, type, owner));
+                        createParticle(bx, by, 'BUILD', '#fff', true);
+                        return true;
+                    }
+                }
+                return false;
+            }
+            
+            // Original random placement logic
+            for(let i=0; i<15; i++) {
+                // Avoid name occlusion for compilers (Name is at Top/12 o'clock)
+                if (type === 'compiler') {
+                     let normAngle = Math.atan2(Math.sin(angle), Math.cos(angle));
+                     // Avoid approx -2.3 to -0.8 radians (approx 10:30 to 1:30 o'clock)
+                     if (normAngle > -2.3 && normAngle < -0.8) {
+                         angle += 0.8;
+                         continue;
+                     }
+                }
+
+                let bx = owner.base.x + Math.cos(angle) * dist;
+                let by = owner.base.y + Math.sin(angle) * dist;
+                if (bx < 20 || bx > width-20 || by < 20 || by > height-20) { angle+=1; continue; }
+                let overlap = buildings.some(b => Math.hypot(b.x - bx, b.y - by) < 30);
+                if (!overlap) {
+                    const newBuilding = new Building(bx, by, type, owner);
+                    const buildingCost = getCostForType(type);
+                    newBuilding.costPaid = { compute: buildingCost.compute, data: buildingCost.data };
+                    buildings.push(newBuilding);
+                    createParticle(bx, by, 'BUILD', '#fff', true);
+                    return true;
+                }
+                angle += 0.6;
+            }
+            return false;
+        }
+
+        function spawnUnit(type, owner) {
+            let angle = Math.random() * Math.PI * 2;
+            let startX, startY;
+
+            if (type === 'soldier') {
+                // Find a compiler
+                let comp = buildings.find(b => b.owner === owner && b.type === 'compiler');
+                if (comp) {
+                    startX = comp.x; 
+                    startY = comp.y;
+                } else {
+                    // Fallback if compiler destroyed while queuing (should be rare)
+                    startX = owner.base.x;
+                    startY = owner.base.y;
+                }
+            } else {
+                startX = owner.base.x;
+                startY = owner.base.y;
+            }
+
+            let r = 15;
+            let x = startX + Math.cos(angle) * r;
+            let y = startY + Math.sin(angle) * r;
+            let newEntity = new Entity(x, y, type, owner);
+            const unitCost = getCostForType(type);
+            newEntity.costPaid = { compute: unitCost.compute, data: unitCost.data };
+            if (type === 'soldier') {
+                newEntity.state = 'DEFEND';
+            } else if (type === 'worker' && owner === player && !owner.isAI) {
+                newEntity.resourceType = 'compute';
+                newEntity.state = 'GATHER';
+                newEntity.target = findNearestResource(newEntity.x, newEntity.y, 'compute');
+            }
+            entities.push(newEntity);
+            
+            // Track unit creation
+            if (battleStats.commanders.has(owner)) {
+                battleStats.commanders.get(owner).unitsCreated++;
+            }
+        }
+
+        function applyHack(name) {
+            let target = findEntityByName(name);
+            if (!target) {
+                log(`HACK failed: "${name}" not found.`, 'error');
+                return;
+            }
+            
+            if (target instanceof Commander) {
+                if (target.baseShield) {
+                    target.baseShield = false;
+                    createParticle(target.base.x, target.base.y, 'BROKEN', '#ff0000');
+                    log(`HACK: ${name} (Core) shields down.`, 'success');
+                } else {
+                    log(`HACK failed: ${name} (Core) has no shields.`, 'error');
+                }
+            } else {
+                if (target.shield) {
+                    target.shield = false;
+                    createParticle(target.x, target.y, 'BROKEN', '#ff0000');
+                    log(`HACK: ${name} shields down.`, 'success');
+                } else {
+                    log(`HACK failed: ${name} has no shields.`, 'error');
+                }
+            }
+        }
+
+        function applyCure(name, caster) {
+            let target = findEntityByName(name);
+            // Allow curing if target belongs to caster OR if target IS the caster (Commander curing self)
+            if (target && (target.owner === caster || target === caster)) {
+                if (target instanceof Commander) {
+                    if (!target.baseShield) {
+                        target.baseShield = true;
+                        createParticle(target.base.x, target.base.y, 'RESTORED', '#00ff00');
+                    }
+                } else {
+                    if (!target.shield) {
+                        target.shield = true;
+                        createParticle(target.x, target.y, 'RESTORED', '#00ff00');
+                    }
+                }
+            }
+        }
+
+        // --- Game Loop ---
+
+        function gameLoop(timestamp) {
+            let dt = timestamp - lastTime;
+            if (dt > 50) dt = 50; 
+            lastTime = timestamp;
+
+            if (gameStatus === 'ENDING') { dt = dt * 0.2; }
+
+            if (!gamePaused && gameStatus !== 'OVER') {
+                player.update(dt);
+                if (ally) ally.update(dt);
+                enemies.forEach(e => e.update(dt));
+
+                entities.forEach(e => e.update(dt));
+                buildings.forEach(b => b.update(dt));
+                
+                projectiles = projectiles.filter(p => {
+                    if (!p.target) return false;
+                    // Check if target died (unit or commander)
+                    if (p.target instanceof Commander) { if(p.target.base.hp <= 0) return false; }
+                    else if (p.target.hp <= 0) return false;
+
+                    let tx = p.target instanceof Commander ? p.target.base.x : p.target.x;
+                    let ty = p.target instanceof Commander ? p.target.base.y : p.target.y;
+
+                    let dx = tx - p.x, dy = ty - p.y;
+                    let dist = Math.hypot(dx, dy);
+                    if (dist < p.speed) {
+                        let wasAlive = true;
+                        if (p.target instanceof Commander) {
+                            wasAlive = p.target.base.hp > 0;
+                        } else {
+                            wasAlive = p.target.hp > 0;
+                        }
+                        
+                        if (p.target.takeDamage) p.target.takeDamage(CONFIG.projectile.damage);
+                        else p.target.hp -= CONFIG.projectile.damage; 
+
+                        // Track kills
+                        let isDead = false;
+                        if (p.target instanceof Commander) {
+                            isDead = p.target.base.hp <= 0;
+                        } else {
+                            isDead = p.target.hp <= 0;
+                        }
+                        
+                        if (wasAlive && isDead && p.attacker && battleStats.commanders.has(p.attacker)) {
+                            battleStats.commanders.get(p.attacker).unitsDestroyed++;
+                        }
+                        
+                        // Track units lost
+                        if (wasAlive && isDead && !(p.target instanceof Commander)) {
+                            if (p.target.owner && battleStats.commanders.has(p.target.owner)) {
+                                battleStats.commanders.get(p.target.owner).unitsLost++;
+                            }
+                        }
+
+                        createParticle(tx, ty, '', p.team === 'player' ? '#f0f' : '#f00', true);
+                        return false;
+                    }
+                    p.x += (dx/dist) * p.speed;
+                    p.y += (dy/dist) * p.speed;
+                    return true;
+                });
+
+                entities = entities.filter(e => e.hp > 0);
+                buildings = buildings.filter(b => b.hp > 0);
+
+                // Kill units of destroyed commanders
+                [player, ally, ...enemies].forEach(comm => {
+                    if (comm && comm.base.hp <= 0) {
+                        entities.forEach(e => {
+                            if (e.owner === comm && e.hp > 0) {
+                                if (battleStats.commanders.has(comm)) {
+                                    battleStats.commanders.get(comm).unitsLost++;
+                                }
+                                e.hp = 0;
+                                createParticle(e.x, e.y, 'ERR', comm.team === 'player' ? '#0f0' : '#f00', true);
+                            }
+                        });
+                        buildings.forEach(b => {
+                            if (b.owner === comm && b.hp > 0) {
+                                b.hp = 0;
+                                createParticle(b.x, b.y, 'ERR', comm.team === 'player' ? '#0f0' : '#f00', true);
+                            }
+                        });
+                    }
+                });
+                
+                // Re-filter to remove units killed by commander death
+                entities = entities.filter(e => e.hp > 0);
+                buildings = buildings.filter(b => b.hp > 0);
+
+                if (gameStatus === 'PLAYING') {
+                    if (player.base.hp <= 0) {
+                        player.base.hp = 0;
+                        updateDifficulty(false);
+                        triggerEnding('DEFEAT');
+                    }
+                    if (enemies.every(e => e.base.hp <= 0)) {
+                        enemies.forEach(e => e.base.hp = 0);
+                        updateDifficulty(true);
+                        triggerEnding('VICTORY');
+                    }
+                }
+            }
+
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
+            ctx.fillStyle = CONFIG.colors.bg;
+            ctx.fillRect(0, 0, renderWidth, renderHeight);
+            ctx.setTransform(worldScale, 0, 0, worldScale, renderOffsetX, renderOffsetY);
+
+            ctx.strokeStyle = '#1a1a1a'; ctx.lineWidth = 1; ctx.beginPath();
+            for(let x=0; x<width; x+=50) { ctx.moveTo(x,0); ctx.lineTo(x,height); }
+            for(let y=0; y<height; y+=50) { ctx.moveTo(0,y); ctx.lineTo(width,y); }
+            ctx.stroke();
+
+            nodes.forEach(n => {
+                ctx.fillStyle = n.type === 'compute' ? CONFIG.colors.compute : CONFIG.colors.data;
+                ctx.beginPath();
+                if (n.type === 'compute') ctx.fillRect(n.x - 5, n.y - 5, 10, 10);
+                else ctx.arc(n.x, n.y, 6, 0, Math.PI*2);
+                ctx.fill();
+            });
+
+            drawBase(player);
+            if (ally) drawBase(ally);
+            enemies.forEach(e => drawBase(e));
+            buildings.forEach(b => b.draw());
+            entities.forEach(e => e.draw());
+
+            projectiles.forEach(p => {
+                ctx.strokeStyle = p.team === 'player' ? CONFIG.colors.player.projectile : CONFIG.colors.enemy.projectile;
+                ctx.lineWidth = 2;
+                ctx.beginPath(); ctx.moveTo(p.x, p.y);
+                ctx.lineTo(p.x - (p.x-(p.target instanceof Commander ? p.target.base.x : p.target.x))*0.2, p.y - (p.y-(p.target instanceof Commander ? p.target.base.y : p.target.y))*0.2);
+                ctx.stroke();
+            });
+
+            particles.forEach(p => {
+                ctx.fillStyle = p.color;
+                ctx.font = '14px monospace';
+                ctx.globalAlpha = Math.max(0, p.life / 60);
+                ctx.fillText(p.text, p.x, p.y);
+                p.x += (p.vx || 0); p.y += (p.vy || 0); p.life--;
+            });
+            particles = particles.filter(p => p.life > 0);
+            ctx.globalAlpha = 1;
+
+            ui.hp.innerText = Math.floor(player.base.hp);
+            ui.compute.innerText = Math.floor(player.resources.compute);
+            ui.data.innerText = Math.floor(player.resources.data);
+            ui.pop.innerText = entities.filter(e => e.owner === player).length;
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        function drawBase(comm) {
+            if (comm.base.hp <= 0) {
+                ctx.fillStyle = '#333'; ctx.beginPath(); ctx.arc(comm.base.x, comm.base.y, comm.base.radius, 0, Math.PI*2); ctx.fill();
+                return;
+            }
+            
+            // Shield
+            if (comm.baseShield) {
+                let sColor;
+                if (comm.shieldFlashTimer > 0) {
+                    // Rapidly cycle through colors when hit
+                    const flashColors = ['#ffffff', '#ffff00', '#ff00ff', '#00ffff', '#ff0000', '#00ff00'];
+                    const colorIndex = Math.floor((10 - comm.shieldFlashTimer) / 2) % flashColors.length;
+                    sColor = flashColors[colorIndex];
+                } else {
+                    sColor = comm.team === 'player' ? '#00ffff' : '#ff5555';
+                }
+                ctx.strokeStyle = sColor;
+                ctx.lineWidth = comm.shieldFlashTimer > 0 ? 4 : 2;
+                ctx.beginPath(); ctx.arc(comm.base.x, comm.base.y, comm.base.radius + 4, 0, Math.PI*2); ctx.stroke();
+            }
+
+            ctx.fillStyle = comm.color;
+            ctx.beginPath(); ctx.arc(comm.base.x, comm.base.y, comm.base.radius, 0, Math.PI*2); ctx.fill();
+            ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+            
+            // Base Name (Center, Black)
+            ctx.fillStyle = '#000'; 
+            ctx.font = 'bold 12px monospace';
+            ctx.textAlign = 'center';
+            ctx.fillText(comm.baseName, comm.base.x, comm.base.y + 4);
+            
+            // HP Bar
+            let hpPct = comm.base.hp / comm.base.maxHp;
+            ctx.fillStyle = 'red'; ctx.fillRect(comm.base.x - 20, comm.base.y - 45, 40, 4);
+            ctx.fillStyle = '#fff'; ctx.fillRect(comm.base.x - 20, comm.base.y - 45, 40 * hpPct, 4);
+
+            // Label (Bottom, White)
+            ctx.fillStyle = '#fff';
+            ctx.font = '12px monospace'; 
+            let lbl = comm.team === 'player' ? (comm.isAI ? "ALLY" : "CPU") : "VIRUS";
+            ctx.fillText(lbl, comm.base.x, comm.base.y + 45);
+
+            if (comm.isAI && comm.typingCurrent.text) {
+                ctx.fillStyle = '#fff'; ctx.font = '16px monospace';
+                let txt = comm.typingCurrent.text;
+                let w = ctx.measureText(txt).width;
+                ctx.fillStyle = 'rgba(255,255,255,0.3)';
+                ctx.fillText(txt, comm.base.x - w/2, comm.base.y - 65);
+                
+                let typedLen = Math.floor(comm.typingCurrent.progress);
+                let typedStr = txt.substring(0, typedLen);
+                ctx.fillStyle = '#ffff00';
+                ctx.fillText(typedStr, comm.base.x - w/2, comm.base.y - 65);
+            }
+        }
+
+        function updateDifficulty(won) {
+            if (won) difficultyScore += 0.5;
+            else difficultyScore = Math.max(1.0, difficultyScore - 0.5);
+            localStorage.setItem('cc_difficulty', difficultyScore);
+        }
+
+        function triggerEnding(result) {
+            gameStatus = 'ENDING';
+            let targets = result === 'VICTORY' ? enemies : [player];
+            targets.forEach(t => {
+                for(let i=0; i<30; i++) createParticle(t.base.x + (Math.random()*40-20), t.base.y + (Math.random()*40-20), 'ERR', 'red', true);
+            });
+            ui.overlay.innerHTML = `<div>${result}</div><div style="font-size: 2rem; margin-top: 20px; color: #fff;">TYPE 'NEXT'</div>`;
+            ui.overlay.style.color = result === 'VICTORY' ? '#33ff33' : '#ff3333';
+            ui.overlay.style.opacity = 1;
+            setTimeout(() => {
+                gameStatus = 'OVER';
+                displayBattleStats();
+                log("Battle concluded. Type 'next' to proceed.", 'system');
+            }, 4000);
+        }
+
+        function displayBattleStats() {
+            if (!battleStats.startTime) return;
+            
+            // Calculate duration in MM:SS format
+            let totalSeconds = Math.floor((Date.now() - battleStats.startTime) / 1000);
+            let minutes = Math.floor(totalSeconds / 60);
+            let seconds = totalSeconds % 60;
+            let duration = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+            
+            // Create HTML table
+            let tableHTML = '<div style="font-weight: bold; margin-bottom: 5px;">BATTLE STATISTICS</div>';
+            tableHTML += `<div style="margin-bottom: 10px;">Duration: ${duration}</div>`;
+            tableHTML += '<table style="border-collapse: collapse; width: 100%; font-family: monospace; font-size: 0.9rem;">';
+            tableHTML += '<thead><tr style="border-bottom: 2px solid #555;">';
+            tableHTML += '<th style="text-align: left; padding: 5px; border-right: 1px solid #555;">Player</th>';
+            tableHTML += '<th style="text-align: left; padding: 5px; border-right: 1px solid #555;">Resources</th>';
+            tableHTML += '<th style="text-align: right; padding: 5px; border-right: 1px solid #555;">Created</th>';
+            tableHTML += '<th style="text-align: right; padding: 5px; border-right: 1px solid #555;">Destroyed</th>';
+            tableHTML += '<th style="text-align: right; padding: 5px;">Lost</th>';
+            tableHTML += '</tr></thead><tbody>';
+            
+            // Stats for each commander
+            [player, ally, ...enemies].forEach(comm => {
+                if (!comm || !battleStats.commanders.has(comm)) return;
+                
+                let stats = battleStats.commanders.get(comm);
+                let resources = `${stats.resourcesCollected.compute}C / ${stats.resourcesCollected.data}D`;
+                
+                tableHTML += '<tr style="border-bottom: 1px solid #333;">';
+                tableHTML += `<td style="padding: 5px; border-right: 1px solid #555;">${stats.name}</td>`;
+                tableHTML += `<td style="padding: 5px; border-right: 1px solid #555;">${resources}</td>`;
+                tableHTML += `<td style="text-align: right; padding: 5px; border-right: 1px solid #555;">${stats.unitsCreated}</td>`;
+                tableHTML += `<td style="text-align: right; padding: 5px; border-right: 1px solid #555;">${stats.unitsDestroyed}</td>`;
+                tableHTML += `<td style="text-align: right; padding: 5px;">${stats.unitsLost}</td>`;
+                tableHTML += '</tr>';
+            });
+            
+            tableHTML += '</tbody></table>';
+            
+            // Add to log container
+            const div = document.createElement('div');
+            div.className = 'log-entry system';
+            div.style.margin = '10px 0';
+            div.innerHTML = tableHTML;
+            ui.log.appendChild(div);
+            ui.log.scrollTop = ui.log.scrollHeight;
+        }
+
+        ui.input.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                processCommand(ui.input.value);
+                ui.input.value = '';
+                // Refocus input after command
+                setTimeout(() => ui.input.focus(), 10);
+            }
+        });
+
+        function log(msg, type = 'normal') {
+            const div = document.createElement('div');
+            div.className = `log-entry ${type}`;
+            div.textContent = `> ${msg}`;
+            ui.log.appendChild(div);
+            ui.log.scrollTop = ui.log.scrollHeight;
+        }
+
+        function processCommand(rawCmd) {
+            const cmd = rawCmd.trim();
+            const parts = cmd.split(' ');
+            if (cmd === '') return;
+
+            if (cmd === 'pause') {
+                if (pauseReasons.has('USER')) {
+                    resumeGame('USER');
+                    log('Game resumed.', 'success');
+                } else {
+                    pauseGame('USER');
+                    log('Game paused.', 'success');
+                }
+                return;
+            } else if (cmd === 'resume') {
+                if (pauseReasons.has('USER')) {
+                    resumeGame('USER');
+                    log('Game resumed.', 'success');
+                } else if (!gamePaused) {
+                    log('Game is already running.', 'system');
+                } else {
+                    log('Cannot resume: system pause active.', 'error');
+                }
+                return;
+            } else if (cmd === 'save') {
+                try {
+                    saveGameToFile();
+                } catch (err) {
+                    log(`Save failed: ${err.message}`, 'error');
+                }
+                return;
+            } else if (cmd === 'load') {
+                if (ui.loadOverlay && ui.loadOverlay.classList.contains('visible')) {
+                    log('Load window is already open.', 'system');
+                } else {
+                    showLoadOverlay();
+                    log('Drop or select a saved game JSON to load.', 'system');
+                }
+                return;
+            }
+
+            const spectatorMode = player && player.isAI === true;
+            if (spectatorMode) {
+                const spectatorAllowed = new Set(['next']);
+                if (!spectatorAllowed.has(parts[0])) {
+                    log('Spectator mode active: cannot issue manual commands to AI commanders.', 'error');
+                    return;
+                }
+            }
+
+            if (gameStatus === 'OVER' || gameStatus === 'ENDING') {
+                if (cmd === 'next') resetGame();
+                else log("Battle ended. Type 'next' to continue.", 'system');
+                return;
+            }
+
+            // Check for written numerals before unit commands
+            if (parts.length >= 2) {
+                let firstWord = parts[0];
+                let secondWord = parts[1];
+                
+                // Reject numeric digits
+                if (!isNaN(parseInt(parts[0]))) {
+                    log(`Invalid: Numeric digits not allowed. Use written numbers like "twelve" or "four".`, 'error');
+                    return;
+                }
+                
+                // Check if first word is a written number (case-sensitive)
+                if (NUMBER_WORDS.hasOwnProperty(firstWord)) {
+                    let count = NUMBER_WORDS[firstWord];
+                    
+                    if (secondWord === 'worker' || secondWord === 'workers') {
+                        // Check if player has enough resources for ALL workers
+                        let totalCost = count * CONFIG.costs.worker.compute;
+                        if (player.resources.compute < totalCost) {
+                            log(`Insufficient resources: Need ${totalCost} Compute for ${count} worker${count > 1 ? 's' : ''}.`, 'error');
+                            return;
+                        }
+                        
+                        // Build all workers
+                        for (let i = 0; i < count; i++) {
+                            player.executeCommand('worker');
+                        }
+                        log(`Building ${count} worker${count > 1 ? 's' : ''}...`, 'success');
+                        return;
+                    }
+                    else if (secondWord === 'soldier' || secondWord === 'soldiers') {
+                        let hasCompiler = buildings.some(b => b.owner === player && b.type === 'compiler');
+                        if (!hasCompiler) {
+                            log("Error: Compiler required for soldiers.", "error");
+                            return;
+                        }
+                        
+                        // Check if player has enough resources for ALL soldiers
+                        let totalComputeCost = count * CONFIG.costs.soldier.compute;
+                        let totalDataCost = count * CONFIG.costs.soldier.data;
+                        if (player.resources.compute < totalComputeCost || player.resources.data < totalDataCost) {
+                            log(`Insufficient resources: Need ${totalComputeCost} Compute and ${totalDataCost} Data for ${count} soldier${count > 1 ? 's' : ''}.`, 'error');
+                            return;
+                        }
+                        
+                        // Build all soldiers
+                        for (let i = 0; i < count; i++) {
+                            player.executeCommand('soldier');
+                        }
+                        log(`Building ${count} soldier${count > 1 ? 's' : ''}...`, 'success');
+                        return;
+                    }
+                }
+            }
+
+            if (cmd === 'worker') { 
+                if (player.executeCommand('worker')) {
+                    log('Building worker...', 'success');
+                } else {
+                    log('Insufficient resources: Need 50 Compute.', 'error');
+                }
+            }
+            else if (cmd === 'soldier') { 
+                if (!player.executeCommand('soldier')) {
+                    // Error message already logged inside if compiler missing, but check resources
+                    let hasCompiler = buildings.some(b => b.owner === player && b.type === 'compiler');
+                    if (hasCompiler) {
+                        log('Insufficient resources: Need 60 Compute and 30 Data.', 'error');
+                    }
+                }
+            }
+            else if (cmd === 'build compiler') { 
+                if (player.executeCommand('build compiler')) {
+                    log('Compiling source...', 'success');
+                } else {
+                    log('Insufficient resources: Need 120 Compute and 80 Data.', 'error');
+                }
+            }
+            else if (parts[0] === 'build' && parts[1] === 'turret') { 
+                // Handle "build turret" or "build turret <clock>"
+                let cmdStr = cmd; // Pass full command string to executeCommand
+                if (player.executeCommand(cmdStr)) {
+                    let clockPos = parts[2] ? ` at ${parts[2]} o'clock` : '';
+                    log(`Constructing defense${clockPos}...`, 'success');
+                } else {
+                    log('Insufficient resources: Need 150 Compute and 50 Data.', 'error');
+                }
+            }
+            else if (cmd === 'build solar') { 
+                if (player.executeCommand('build solar')) {
+                    log('Panels deploying...', 'success');
+                } else {
+                    log('Insufficient resources: Need 100 Compute and 100 Data.', 'error');
+                }
+            }
+            else if (cmd === 'compute') { reassignWorkers(player, 'compute'); log('Workers mining Compute.', 'success'); }
+            else if (cmd === 'data') { reassignWorkers(player, 'data'); log('Workers gathering Data.', 'success'); }
+            else if (cmd === 'attack') { player.executeCommand('attack'); log('ALL UNITS: ATTACK!', 'error'); }
+            else if (cmd === 'assault') { player.executeCommand('assault'); log('ALL UNITS: CHARGE BASE!', 'error'); }
+            else if (cmd === 'defend') { player.executeCommand('defend'); log('ALL UNITS: DEFEND BASE!', 'success'); }
+            else if (parts[0] === 'attack' && parts[1]) {
+                // Specialized targeting
+                let targetName = parts[1];
+                let targetClass = null;
+                if (['worker', 'workers'].includes(targetName)) targetClass = 'worker';
+                else if (['soldier', 'soldiers'].includes(targetName)) targetClass = 'soldier';
+                else if (['turret', 'turrets'].includes(targetName)) targetClass = 'turret';
+                else if (['core', 'cores', 'base'].includes(targetName)) targetClass = 'core';
+
+                let soldierCount = 0;
+                entities.forEach(e => {
+                    if (e.owner === player && e.type === 'soldier') {
+                        e.state = 'ATTACK';
+                        if (targetClass) {
+                            // Class-based targeting: clear target and set type to find nearest
+                            e.targetType = targetClass;
+                            e.target = null;
+                        } else {
+                            // Name-based targeting: find specific entity and set as target
+                            let specific = findEntityByName(targetName);
+                            if (specific) {
+                                e.target = specific;
+                                e.targetType = null; // Clear class targeting when using specific target
+                            } else {
+                                // Entity not found, fall back to nearest enemy
+                                e.target = null;
+                                e.targetType = null;
+                            }
+                        }
+                        soldierCount++;
+                    }
+                });
+                log(`Command: ${soldierCount} units engaging ${targetClass || targetName}.`, 'error');
+            }
+            else if (cmd === 'retreat') { 
+                entities.forEach(e => { if (e.owner === player) { e.state = 'MOVE'; e.targetPos = { x: player.base.x + (Math.random()*40-20), y: player.base.y + (Math.random()*40-20) }; } });
+                log('Returning to CPU.');
+            }
+            else if (parts[0] === 'hack') {
+                if (parts[1]) applyHack(parts[1]);
+            }
+            else if (parts[0] === 'cure') {
+                if (parts[1]) applyCure(parts[1], player);
+            }
+            else if (parts[0] === 'sell') {
+                if (parts[1]) sellAsset(player, parts[1], false);
+                else log('Specify what to sell.', 'error');
+            }
+            else { log(`Invalid: "${cmd}"`, 'error'); }
+        }
+
+        function reassignWorkers(owner, resType) {
+            entities.forEach(e => {
+                if (e.owner === owner && e.type === 'worker' && (e.state === 'IDLE' || e.state === 'GATHER')) {
+                    e.resourceType = resType;
+                    e.state = 'GATHER';
+                    e.target = findNearestResource(e.x, e.y, resType);
+                }
+            });
+        }
+
+        init();
+    </script>
+</body>
+</html>
