@@ -2632,6 +2632,9 @@
                     log('Drop or select a saved game JSON to load.', 'system');
                 }
                 return;
+            } else if (cmd === 'help' || cmd === 'man' || cmd === '?') {
+                showReadmeOverlay();
+                return;
             }
 
             const spectatorMode = player && player.isAI === true;
@@ -2797,7 +2800,7 @@
                 if (parts[1]) sellAsset(player, parts[1], false);
                 else log('Specify what to sell.', 'error');
             }
-            else { log(`Invalid: "${cmd}"`, 'error'); }
+            else { log(`Invalid: "${cmd}. Type ? for help."`, 'error'); }
         }
 
         function reassignWorkers(owner, resType) {
