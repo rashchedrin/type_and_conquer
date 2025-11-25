@@ -84,3 +84,5 @@ next
 ``` 
 to go to the next battle.
 Winning increases the difficulty. Losing reduces it. More difficulty means that you'll face more enemies, or enemies with faster typing speed.
+## Other commands
+`pause`, `resume`, `save`, `load`.
