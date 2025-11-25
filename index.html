@@ -130,12 +130,12 @@
         
         #help-panel {
             position: absolute;
-            top: 10px;
+            top: 60px;
             right: 10px;
             text-align: right;
             pointer-events: none;
             color: #88cc88;
-            font-size: 1rem;
+            font-size: 1.5rem;
             z-index: 5;
         }
 
@@ -223,6 +223,144 @@
             background: #33ff33;
             color: #000;
         }
+
+        #info-button {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            width: 40px;
+            height: 40px;
+            background: rgba(5, 5, 5, 0.8);
+            border: 2px solid #33ff33;
+            color: #33ff33;
+            font-size: 1.5rem;
+            font-weight: bold;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 10;
+            font-family: 'VT323', monospace;
+            transition: all 0.2s ease;
+            box-shadow: 0 0 10px rgba(51, 255, 51, 0.3);
+        }
+
+        #info-button:hover {
+            background: #33ff33;
+            color: #000;
+            box-shadow: 0 0 20px rgba(51, 255, 51, 0.6);
+        }
+
+        #readme-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 45;
+        }
+
+        #readme-overlay.visible {
+            display: flex;
+        }
+
+        #readme-panel {
+            background: rgba(5, 5, 5, 0.95);
+            border: 2px solid #33ff33;
+            padding: 20px;
+            width: 80%;
+            max-width: 800px;
+            max-height: 85vh;
+            color: #33ff33;
+            box-shadow: 0 0 15px rgba(51, 255, 51, 0.3);
+            display: flex;
+            flex-direction: column;
+        }
+
+        #readme-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            font-size: 1.8rem;
+            border-bottom: 1px solid #33ff33;
+            padding-bottom: 10px;
+        }
+
+        #readme-close-btn {
+            background: #111;
+            color: #33ff33;
+            border: 1px solid #33ff33;
+            padding: 5px 15px;
+            font-family: 'VT323', monospace;
+            font-size: 1.2rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        #readme-close-btn:hover {
+            background: #33ff33;
+            color: #000;
+        }
+
+        #readme-content {
+            overflow-y: auto;
+            flex-grow: 1;
+            font-size: 1.5rem;
+            line-height: 1.6;
+            padding-right: 10px;
+            scrollbar-width: thin;
+            scrollbar-color: #33ff33 #000;
+        }
+
+        #readme-content::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        #readme-content::-webkit-scrollbar-thumb {
+            background-color: #33ff33;
+        }
+
+        #readme-content h1 {
+            color: #33ff33;
+            font-size: 1.5rem;
+            margin-top: 20px;
+            margin-bottom: 10px;
+            border-bottom: 1px solid #33ff33;
+            padding-bottom: 5px;
+        }
+
+        #readme-content h2 {
+            color: #88cc88;
+            font-size: 1.3rem;
+            margin-top: 15px;
+            margin-bottom: 8px;
+        }
+
+        #readme-content code {
+            background: rgba(51, 255, 51, 0.1);
+            padding: 2px 6px;
+            border: 1px solid #33ff33;
+            font-family: 'VT323', monospace;
+        }
+
+        #readme-content pre {
+            background: rgba(51, 255, 51, 0.05);
+            border: 1px solid #33ff33;
+            padding: 10px;
+            overflow-x: auto;
+            margin: 10px 0;
+        }
+
+        #readme-content pre code {
+            background: transparent;
+            border: none;
+            padding: 0;
+        }
     </style>
 </head>
 <body class="crt-flicker">
@@ -265,6 +403,16 @@
                         <button id="load-browse-btn">Browse</button>
                         <button id="load-cancel-btn">Cancel</button>
                     </div>
+                </div>
+            </div>
+            <button id="info-button" title="Show game information">?</button>
+            <div id="readme-overlay">
+                <div id="readme-panel">
+                    <div id="readme-header">
+                        <div>GAME INFORMATION</div>
+                        <button id="readme-close-btn">Close</button>
+                    </div>
+                    <div id="readme-content">Loading...</div>
                 </div>
             </div>
         </div>
@@ -376,7 +524,11 @@
             loadDropArea: document.getElementById('load-drop-area'),
             loadFileInput: document.getElementById('load-file-input'),
             loadBrowseButton: document.getElementById('load-browse-btn'),
-            loadCancelButton: document.getElementById('load-cancel-btn')
+            loadCancelButton: document.getElementById('load-cancel-btn'),
+            infoButton: document.getElementById('info-button'),
+            readmeOverlay: document.getElementById('readme-overlay'),
+            readmeContent: document.getElementById('readme-content'),
+            readmeCloseButton: document.getElementById('readme-close-btn')
         };
 
         /**
@@ -491,6 +643,163 @@
                         handleLoadFiles(event.target.files);
                     }
                 });
+            }
+        }
+
+        /**
+         * Converts markdown text to HTML with basic formatting.
+         * side-effects: none.
+         */
+        function markdownToHtml(markdownText) {
+            let htmlText = markdownText;
+            const codeBlockPlaceholder = '___CODE_BLOCK_PLACEHOLDER___';
+            const codeBlocks = [];
+            let placeholderIndex = 0;
+            
+            // Extract code blocks first
+            htmlText = htmlText.replace(/```[\s\S]*?```/g, (match) => {
+                const code = match.replace(/```/g, '').trim();
+                codeBlocks.push(code);
+                return codeBlockPlaceholder + placeholderIndex++ + codeBlockPlaceholder;
+            });
+            
+            // Escape HTML in non-code parts
+            htmlText = htmlText.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            
+            // Restore code blocks
+            codeBlocks.forEach((code, index) => {
+                const escapedCode = code.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                htmlText = htmlText.replace(
+                    codeBlockPlaceholder + index + codeBlockPlaceholder,
+                    '<pre><code>' + escapedCode + '</code></pre>'
+                );
+            });
+            
+            // Headers
+            htmlText = htmlText.replace(/^# (.+)$/gm, '<h1>$1</h1>');
+            htmlText = htmlText.replace(/^## (.+)$/gm, '<h2>$1</h2>');
+            htmlText = htmlText.replace(/^### (.+)$/gm, '<h3>$1</h3>');
+            
+            // Inline code (after code blocks are restored)
+            htmlText = htmlText.replace(/`([^`]+)`/g, '<code>$1</code>');
+            
+            // Bold
+            htmlText = htmlText.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+            
+            // Line breaks
+            htmlText = htmlText.replace(/\n\n/g, '</p><p>');
+            htmlText = htmlText.replace(/\n/g, '<br>');
+            
+            // Wrap in paragraphs
+            htmlText = '<p>' + htmlText + '</p>';
+            
+            // Clean up empty paragraphs and fix structure
+            htmlText = htmlText.replace(/<p><\/p>/g, '');
+            htmlText = htmlText.replace(/<p>(<h[1-3]>)/g, '$1');
+            htmlText = htmlText.replace(/(<\/h[1-3]>)<\/p>/g, '$1');
+            htmlText = htmlText.replace(/<p>(<pre>)/g, '$1');
+            htmlText = htmlText.replace(/(<\/pre>)<\/p>/g, '$1');
+            htmlText = htmlText.replace(/<br><\/p>/g, '</p>');
+            htmlText = htmlText.replace(/<p><br>/g, '<p>');
+            
+            return htmlText;
+        }
+
+        /**
+         * Fetches and displays the readme.md content in the overlay.
+         * side-effects: fetches file, updates DOM, may pause game.
+         */
+        async function loadReadmeContent() {
+            if (!ui.readmeContent) return;
+            
+            try {
+                const response = await fetch('./readme.md');
+                if (!response.ok) {
+                    throw new Error(`Failed to load readme: ${response.status}`);
+                }
+                const markdownText = await response.text();
+                const htmlContent = markdownToHtml(markdownText);
+                ui.readmeContent.innerHTML = htmlContent;
+            } catch (error) {
+                ui.readmeContent.innerHTML = '<p style="color: #ff3333;">Failed to load game information: ' + error.message + '</p>';
+            }
+        }
+
+        /**
+         * Shows the readme overlay and loads content if needed.
+         * side-effects: modifies DOM visibility, fetches content, pauses game.
+         */
+        function showReadmeOverlay() {
+            if (!ui.readmeOverlay) return;
+            pauseGame('README_OVERLAY', true);
+            ui.readmeOverlay.classList.add('visible');
+            ui.input.blur();
+            if (ui.readmeContent) {
+                ui.readmeContent.scrollTop = 0;
+            }
+            loadReadmeContent();
+        }
+
+        /**
+         * Hides the readme overlay and resumes gameplay if no other pauses remain.
+         * side-effects: modifies DOM visibility, may resume simulation loop.
+         */
+        function hideReadmeOverlay() {
+            if (!ui.readmeOverlay) return;
+            if (!ui.readmeOverlay.classList.contains('visible')) return;
+            ui.readmeOverlay.classList.remove('visible');
+            resumeGame('README_OVERLAY', true);
+            setTimeout(() => ui.input.focus(), 50);
+        }
+
+        /**
+         * Attaches event listeners for the readme overlay controls.
+         * side-effects: registers DOM event listeners.
+         */
+        function setupReadmeHandlers() {
+            if (ui.infoButton) {
+                ui.infoButton.addEventListener('click', () => {
+                    showReadmeOverlay();
+                });
+            }
+
+            if (ui.readmeCloseButton) {
+                ui.readmeCloseButton.addEventListener('click', () => {
+                    hideReadmeOverlay();
+                });
+            }
+
+            // Close on overlay background click
+            if (ui.readmeOverlay) {
+                ui.readmeOverlay.addEventListener('click', (event) => {
+                    if (event.target === ui.readmeOverlay) {
+                        hideReadmeOverlay();
+                    }
+                });
+            }
+
+            // Close on Escape key
+            document.addEventListener('keydown', (event) => {
+                if (event.key === 'Escape' && ui.readmeOverlay && ui.readmeOverlay.classList.contains('visible')) {
+                    hideReadmeOverlay();
+                }
+            });
+        }
+
+        /**
+         * Checks if this is the user's first time and shows readme if needed.
+         * side-effects: may show readme overlay, updates localStorage.
+         */
+        function checkFirstTime() {
+            const firstTimeKey = 'cc_first_time_shown';
+            const hasShownBefore = localStorage.getItem(firstTimeKey);
+            
+            if (!hasShownBefore) {
+                localStorage.setItem(firstTimeKey, 'true');
+                // Show after a short delay to let the page fully load
+                setTimeout(() => {
+                    showReadmeOverlay();
+                }, 500);
             }
         }
 
@@ -1103,9 +1412,11 @@
             resize();
             window.addEventListener('resize', resize);
             setupLoadOverlayHandlers();
+            setupReadmeHandlers();
             resetGame();
             // Focus command input on page load
             ui.input.focus();
+            checkFirstTime();
             requestAnimationFrame(gameLoop);
         }
 
